@@ -1,0 +1,1580 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient';
+
+const KEYS = {
+  cursos: 'cobot_lms_cursos_v2',
+  modulos: 'cobot_lms_modulos_v2',
+  grupos: 'cobot_lms_grupos_v2',
+  horarios: 'cobot_lms_horarios_v2',
+  reportes: 'cobot_lms_reportes_v2',
+  reglasPuntos: 'cobot_lms_reglas_puntos_v2',
+  catalogoInsignias: 'cobot_lms_catalogo_insignias_v2',
+  insigniasOtorgadas: 'cobot_lms_insignias_otorgadas_v2',
+  periodoRanking: 'cobot_lms_periodo_ranking_v2',
+  reconocimientoConfig: 'cobot_lms_reconocimiento_v1',
+  materiales: 'cobot_lms_materiales_v2',
+  clasesMuestra: 'cobot_lms_clases_muestra_v2',
+};
+
+const ESTADOS_CLASE_MUESTRA = [
+  'Pendiente',
+  'Confirmada',
+  'Realizada',
+  'Cancelada',
+  'Reprogramada',
+  'No asistió',
+];
+
+const DIAS_SEMANA = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+];
+
+const leer = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const guardar = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Sin acción si localStorage no está disponible
+  }
+};
+
+export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administración' }) {
+  const [alumnos, setAlumnos] = useState([]);
+  const [profesores, setProfesores] = useState([]);
+  const [aviso, setAviso] = useState(null);
+
+  const [cursos, setCursos] = useState(() =>
+    leer(KEYS.cursos, [
+      { id: 1, rama: 'Robótica', nombre: 'Robótica ZMROBO', nivel: 'Básico' },
+      { id: 2, rama: 'Programación', nombre: 'Fundamentos de Lógica', nivel: 'Intermedio' },
+    ])
+  );
+  const [formCurso, setFormCurso] = useState({ rama: 'Robótica', nombre: '', nivel: 'Básico' });
+  const [editCursoId, setEditCursoId] = useState(null);
+
+  const [modulos, setModulos] = useState(() =>
+    leer(KEYS.modulos, [
+      { id: 1, curso: 'Robótica ZMROBO', titulo: 'Módulo 1: Ensamble y motores', orden: 1 },
+      { id: 2, curso: 'Robótica ZMROBO', titulo: 'Módulo 2: Sensores y lógica', orden: 2 },
+    ])
+  );
+  const [formModulo, setFormModulo] = useState({ curso: 'Robótica ZMROBO', titulo: '' });
+
+  const [grupos, setGrupos] = useState(() =>
+    leer(KEYS.grupos, [
+      {
+        id: 1,
+        nombre: 'Grupo Sabatino A',
+        curso: 'Robótica ZMROBO',
+        profesor: '',
+        alumnos: 'Alejandra Nava Galindo',
+      },
+    ])
+  );
+  const [formGrupo, setFormGrupo] = useState({
+    nombre: '',
+    curso: 'Robótica ZMROBO',
+    profesor: '',
+    alumnos: '',
+  });
+
+  const [horarios, setHorarios] = useState(() =>
+    leer(KEYS.horarios, [
+      {
+        id: 1,
+        tipo: 'Grupo',
+        referencia: 'Grupo Sabatino A',
+        profesor: 'Por asignar',
+        dias: 'Sábado',
+        franja: '09:00 - 11:30',
+      },
+    ])
+  );
+  const [formHorario, setFormHorario] = useState({
+    tipo: 'Grupo',
+    referencia: '',
+    profesor: 'Por asignar',
+    dias: 'Sábado',
+    franja: '09:00 - 11:00',
+  });
+
+  const [reportes, setReportes] = useState(() =>
+    leer(KEYS.reportes, [
+      {
+        id: 1,
+        alumno: 'Alejandra Nava Galindo',
+        periodo: 'Noviembre 2026',
+        calificacion: '95/100',
+        estado: 'Pendiente',
+        observaciones: 'Pendiente de cierre de módulo.',
+      },
+    ])
+  );
+  const [filtroReporte, setFiltroReporte] = useState('todos');
+  const [formReporte, setFormReporte] = useState({
+    alumno: '',
+    periodo: '',
+    calificacion: '',
+    estado: 'Pendiente',
+    observaciones: '',
+  });
+
+  const [reglasPuntos, setReglasPuntos] = useState(() =>
+    leer(KEYS.reglasPuntos, [
+      { id: 1, regla: 'Asistencia y participación en clase', puntos: 10 },
+      { id: 2, regla: 'Actividades y retos completados', puntos: 25 },
+      { id: 3, regla: 'Proyectos destacados y ayuda a compañeros', puntos: 40 },
+    ])
+  );
+  const [formRegla, setFormRegla] = useState({ regla: '', puntos: 15 });
+
+  const [catalogoInsignias, setCatalogoInsignias] = useState(() =>
+    leer(KEYS.catalogoInsignias, [
+      { id: 1, nombre: 'Primer Robot', criterio: 'Armado y prueba inicial correcta', puntos: 30 },
+      { id: 2, nombre: 'Problem Solver', criterio: 'Resolución autónoma de fallas', puntos: 50 },
+      { id: 3, nombre: 'Innovador', criterio: 'Propuesta creativa en reto o práctica', puntos: 40 },
+      { id: 4, nombre: 'Proyecto Destacado', criterio: 'Proyecto sobresaliente del periodo', puntos: 60 },
+    ])
+  );
+  const [formInsigniaCat, setFormInsigniaCat] = useState({
+    nombre: '',
+    criterio: '',
+    puntos: 30,
+  });
+  const [editInsigniaId, setEditInsigniaId] = useState(null);
+  const [insigniasOtorgadas, setInsigniasOtorgadas] = useState(() =>
+    leer(KEYS.insigniasOtorgadas, [])
+  );
+  const [asignarInsignia, setAsignarInsignia] = useState({
+    alumno: '',
+    insignia: 'Primer Robot',
+  });
+
+  const [periodoRanking, setPeriodoRanking] = useState(() =>
+    leer(KEYS.periodoRanking, 'Noviembre 2026')
+  );
+  const [filtroGrupoRanking, setFiltroGrupoRanking] = useState('Todos');
+  const [reconocimiento, setReconocimiento] = useState(() =>
+    leer(KEYS.reconocimientoConfig, {
+      titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
+      criterio: 'Otorgado al alumno con mayor puntuación acumulada según las reglas de Cobot.',
+    })
+  );
+
+  const [materiales, setMateriales] = useState(() =>
+    leer(KEYS.materiales, [
+      {
+        id: 1,
+        titulo: 'Guía de sensores básicos',
+        tipo: 'Documento',
+        curso: 'Robótica ZMROBO',
+        recurso: 'https://cobotacademy.mx/guias/sensores',
+      },
+    ])
+  );
+  const [formMaterial, setFormMaterial] = useState({
+    titulo: '',
+    tipo: 'Documento',
+    curso: 'Robótica ZMROBO',
+    recurso: '',
+  });
+
+  const [clasesMuestra, setClasesMuestra] = useState(() =>
+    leer(KEYS.clasesMuestra, [
+      {
+        id: 1,
+        alumno: 'Mateo Hernández',
+        edad: 10,
+        tutor: 'Sofía Hernández',
+        telefono: '246 111 2233',
+        correo: 'sofia@ejemplo.com',
+        programa: 'Robótica',
+        fecha: '2026-11-28',
+        hora: 'Sábado · 10:00',
+        profesor: 'Por asignar',
+        estado: 'Confirmada',
+      },
+    ])
+  );
+  const [formClase, setFormClase] = useState({
+    alumno: '',
+    edad: 9,
+    tutor: '',
+    telefono: '',
+    correo: '',
+    programa: 'Robótica',
+    fecha: '',
+    hora: '10:00',
+    profesor: 'Por asignar',
+    estado: 'Pendiente',
+  });
+
+  useEffect(() => {
+    const cargarDatosBase = async () => {
+      const [{ data: alumData }, { data: profData }] = await Promise.all([
+        supabase
+          .from('alumnos')
+          .select('id, nombre, grupo, puntos, nivel')
+          .order('puntos', { ascending: false }),
+        supabase
+          .from('profesores')
+          .select('id, nombre, especialidad')
+          .order('nombre', { ascending: true }),
+      ]);
+
+      const listaAlum = alumData || [];
+      const listaProf = profData || [];
+      setAlumnos(listaAlum);
+      setProfesores(listaProf);
+
+      if (listaAlum.length > 0) {
+        setFormReporte((p) => ({ ...p, alumno: p.alumno || listaAlum[0].nombre }));
+        setAsignarInsignia((p) => ({ ...p, alumno: p.alumno || listaAlum[0].nombre }));
+      }
+      if (listaProf.length > 0) {
+        setFormGrupo((p) => ({ ...p, profesor: p.profesor || listaProf[0].nombre }));
+        setFormHorario((p) => ({
+          ...p,
+          referencia: p.referencia || 'Grupo Sabatino A',
+          profesor: p.profesor === 'Por asignar' ? listaProf[0].nombre : p.profesor,
+        }));
+      }
+    };
+
+    cargarDatosBase();
+  }, []);
+
+  const notificar = (texto) => {
+    setAviso(texto);
+    setTimeout(() => setAviso(null), 3200);
+  };
+
+  const copiarEnlaceClaseMuestra = async () => {
+    const enlace = `${window.location.origin}/?reserva-clase-muestra=1`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(enlace);
+      }
+    } catch {
+      // Sin acción si el portapapeles está restringido
+    }
+    notificar(`Enlace para agendar clase muestra listo: ${enlace}`);
+  };
+
+  const guardarCurso = (e) => {
+    e.preventDefault();
+    if (!formCurso.nombre.trim()) return;
+    let lista;
+    if (editCursoId !== null) {
+      lista = cursos.map((c) => (c.id === editCursoId ? { ...c, ...formCurso } : c));
+      setEditCursoId(null);
+      notificar('Curso actualizado.');
+    } else {
+      lista = [{ id: Date.now(), ...formCurso }, ...cursos];
+      notificar('Rama, curso y nivel registrados.');
+    }
+    setCursos(lista);
+    guardar(KEYS.cursos, lista);
+    setFormCurso({ rama: 'Robótica', nombre: '', nivel: 'Básico' });
+  };
+
+  const eliminarCurso = (id) => {
+    const lista = cursos.filter((c) => c.id !== id);
+    setCursos(lista);
+    guardar(KEYS.cursos, lista);
+    notificar('Curso eliminado.');
+  };
+
+  const agregarModulo = (e) => {
+    e.preventDefault();
+    if (!formModulo.titulo.trim()) return;
+    const modulosCurso = modulos.filter((m) => m.curso === formModulo.curso);
+    const siguienteOrden = modulosCurso.length + 1;
+    const lista = [
+      ...modulos,
+      { id: Date.now(), curso: formModulo.curso, titulo: formModulo.titulo.trim(), orden: siguienteOrden },
+    ];
+    setModulos(lista);
+    guardar(KEYS.modulos, lista);
+    setFormModulo({ ...formModulo, titulo: '' });
+    notificar('Módulo agregado al curso.');
+  };
+
+  const moverModulo = (id, direccion) => {
+    const objetivo = modulos.find((m) => m.id === id);
+    if (!objetivo) return;
+    const mismos = modulos
+      .filter((m) => m.curso === objetivo.curso)
+      .sort((a, b) => a.orden - b.orden);
+    const idx = mismos.findIndex((m) => m.id === id);
+    const destino = direccion === 'arriba' ? idx - 1 : idx + 1;
+    if (destino < 0 || destino >= mismos.length) return;
+
+    const copia = [...mismos];
+    const temp = copia[idx];
+    copia[idx] = copia[destino];
+    copia[destino] = temp;
+
+    const reordenados = copia.map((item, i) => ({ ...item, orden: i + 1 }));
+    const otros = modulos.filter((m) => m.curso !== objetivo.curso);
+    const listaFinal = [...otros, ...reordenados];
+    setModulos(listaFinal);
+    guardar(KEYS.modulos, listaFinal);
+  };
+
+  const agregarGrupo = (e) => {
+    e.preventDefault();
+    if (!formGrupo.nombre.trim()) return;
+    const lista = [{ id: Date.now(), ...formGrupo }, ...grupos];
+    setGrupos(lista);
+    guardar(KEYS.grupos, lista);
+    setFormGrupo({
+      nombre: '',
+      curso: cursos[0]?.nombre || 'Robótica ZMROBO',
+      profesor: profesores[0]?.nombre || '',
+      alumnos: '',
+    });
+    notificar('Grupo creado y asignaciones guardadas.');
+  };
+
+  const agregarHorario = (e) => {
+    e.preventDefault();
+    if (!formHorario.referencia.trim()) return;
+    const lista = [{ id: Date.now(), ...formHorario }, ...horarios];
+    setHorarios(lista);
+    guardar(KEYS.horarios, lista);
+    setFormHorario({ ...formHorario, franja: '10:00 - 12:00' });
+    notificar('Horario por día y profesor asignado guardado.');
+  };
+
+  const agregarReporte = (e) => {
+    e.preventDefault();
+    if (!formReporte.alumno.trim()) return;
+    const lista = [{ id: Date.now(), ...formReporte }, ...reportes];
+    setReportes(lista);
+    guardar(KEYS.reportes, lista);
+    setFormReporte({
+      alumno: alumnos[0]?.nombre || '',
+      periodo: '',
+      calificacion: '',
+      estado: 'Pendiente',
+      observaciones: '',
+    });
+    notificar('Reporte guardado.');
+  };
+
+  const cambiarEstadoReporte = (id, nuevoEstado) => {
+    const lista = reportes.map((r) => (r.id === id ? { ...r, estado: nuevoEstado } : r));
+    setReportes(lista);
+    guardar(KEYS.reportes, lista);
+    notificar(`Reporte marcado como ${nuevoEstado}.`);
+  };
+
+  const agregarRegla = (e) => {
+    e.preventDefault();
+    if (!formRegla.regla.trim()) return;
+    const lista = [
+      ...reglasPuntos,
+      { id: Date.now(), regla: formRegla.regla.trim(), puntos: Number(formRegla.puntos) || 0 },
+    ];
+    setReglasPuntos(lista);
+    guardar(KEYS.reglasPuntos, lista);
+    setFormRegla({ regla: '', puntos: 15 });
+    notificar('Regla de puntos guardada.');
+  };
+
+  const guardarInsigniaCatalogo = (e) => {
+    e.preventDefault();
+    if (!formInsigniaCat.nombre.trim()) return;
+    let lista;
+    if (editInsigniaId !== null) {
+      lista = catalogoInsignias.map((item) =>
+        item.id === editInsigniaId
+          ? { ...item, ...formInsigniaCat, puntos: Number(formInsigniaCat.puntos) || 0 }
+          : item
+      );
+      setEditInsigniaId(null);
+      notificar('Insignia actualizada en el catálogo.');
+    } else {
+      lista = [
+        { id: Date.now(), ...formInsigniaCat, puntos: Number(formInsigniaCat.puntos) || 0 },
+        ...catalogoInsignias,
+      ];
+      notificar('Insignia agregada al catálogo.');
+    }
+    setCatalogoInsignias(lista);
+    guardar(KEYS.catalogoInsignias, lista);
+    setFormInsigniaCat({ nombre: '', criterio: '', puntos: 30 });
+  };
+
+  const otorgarInsigniaAlumno = async (e) => {
+    e.preventDefault();
+    if (!asignarInsignia.alumno) return;
+    const ins = catalogoInsignias.find((i) => i.nombre === asignarInsignia.insignia);
+    const pts = ins?.puntos || 20;
+    const nuevaOtorgada = [
+      {
+        id: Date.now(),
+        alumno: asignarInsignia.alumno,
+        insignia: asignarInsignia.insignia,
+        criterio: ins?.criterio || 'Logro destacado',
+        puntos: pts,
+      },
+      ...insigniasOtorgadas,
+    ];
+    setInsigniasOtorgadas(nuevaOtorgada);
+    guardar(KEYS.insigniasOtorgadas, nuevaOtorgada);
+
+    const objetivo = alumnos.find((a) => a.nombre === asignarInsignia.alumno);
+    if (objetivo) {
+      const totalPuntos = (Number(objetivo.puntos) || 0) + pts;
+      await supabase.from('alumnos').update({ puntos: totalPuntos }).eq('id', objetivo.id);
+      setAlumnos((prev) =>
+        prev
+          .map((a) => (a.id === objetivo.id ? { ...a, puntos: totalPuntos } : a))
+          .sort((a, b) => (b.puntos || 0) - (a.puntos || 0))
+      );
+    }
+    notificar(`Insignia "${asignarInsignia.insignia}" asignada a ${asignarInsignia.alumno}.`);
+  };
+
+  const agregarMaterial = (e) => {
+    e.preventDefault();
+    if (!formMaterial.titulo.trim()) return;
+    const lista = [{ id: Date.now(), ...formMaterial }, ...materiales];
+    setMateriales(lista);
+    guardar(KEYS.materiales, lista);
+    setFormMaterial({ ...formMaterial, titulo: '', recurso: '' });
+    notificar('Recurso guardado para alumnos.');
+  };
+
+  const agregarClaseMuestra = (e) => {
+    e.preventDefault();
+    if (!formClase.alumno.trim() || !formClase.tutor.trim()) return;
+    const lista = [{ id: Date.now(), ...formClase }, ...clasesMuestra];
+    setClasesMuestra(lista);
+    guardar(KEYS.clasesMuestra, lista);
+    setFormClase({ ...formClase, alumno: '', tutor: '', telefono: '', correo: '', fecha: '' });
+    notificar('Reserva de clase muestra registrada.');
+  };
+
+  const actualizarCampoClase = (id, campo, valor) => {
+    const lista = clasesMuestra.map((c) => (c.id === id ? { ...c, [campo]: valor } : c));
+    setClasesMuestra(lista);
+    guardar(KEYS.clasesMuestra, lista);
+    notificar('Reserva de clase muestra actualizada.');
+  };
+
+  const encabezados = {
+    cursos: {
+      titulo: 'Cursos · Ramas, Cursos y Niveles',
+      subtitulo: 'Crear y administrar ramas, cursos y niveles.',
+    },
+    modulos: {
+      titulo: 'Módulos por Curso',
+      subtitulo: 'Crear, ordenar y administrar los módulos de cada curso.',
+    },
+    grupos: {
+      titulo: 'Grupos',
+      subtitulo: 'Crear grupos, asignar profesor, curso y alumnos.',
+    },
+    horarios: {
+      titulo: 'Horarios por Día y Profesor Asignado',
+      subtitulo: 'Configurar horarios por día de la semana y asignar profesor.',
+    },
+    reportes: {
+      titulo: 'Reportes',
+      subtitulo: 'Consultar reportes de alumnos y verificar reportes pendientes.',
+    },
+    puntos: {
+      titulo: 'Puntos',
+      subtitulo: 'Configurar o administrar reglas y valores de puntos.',
+    },
+    insignias: {
+      titulo: 'Insignias',
+      subtitulo: 'Crear, editar y administrar catálogo de insignias y criterios.',
+    },
+    ranking: {
+      titulo: 'Ranking y Reconocimiento',
+      subtitulo: 'Consultar clasificación por grupo/curso/periodo y gestionar reconocimientos.',
+    },
+    materiales: {
+      titulo: 'Materiales',
+      subtitulo: 'Administrar documentos, videos y recursos disponibles para los alumnos.',
+    },
+    'clases-muestra': {
+      titulo: 'Clases muestra',
+      subtitulo: 'Enviar enlace para agendar clase muestra, asignar profesor y administrar reservas.',
+    },
+    calendario: {
+      titulo: 'Calendario',
+      subtitulo: 'Visualizar las clases muestra y horarios asignados.',
+    },
+  };
+
+  const meta = encabezados[seccion] || encabezados.cursos;
+
+  const reportesFiltrados = reportes.filter((r) =>
+    filtroReporte === 'pendientes' ? r.estado === 'Pendiente' : true
+  );
+
+  const gruposRanking = Array.from(
+    new Set(alumnos.map((a) => a.grupo).filter(Boolean))
+  );
+  const alumnosRankingFiltrados = alumnos.filter((a) =>
+    filtroGrupoRanking === 'Todos' ? true : (a.grupo || '') === filtroGrupoRanking
+  );
+  const liderGeneral = alumnos[0] || null;
+
+  return (
+    <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
+      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
+            <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
+            {rol} · Cobot Academy
+          </span>
+          {seccion === 'clases-muestra' && (
+            <button
+              type="button"
+              onClick={copiarEnlaceClaseMuestra}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0041C4]"
+            >
+              <span>Copiar enlace para agendar clase muestra</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+          )}
+        </div>
+
+        <h2 style={{ color: '#0F172A' }} className="mt-2 text-2xl font-black tracking-tight text-[#0F172A]">
+          {meta.titulo}
+        </h2>
+        <p className="mt-1 text-sm text-[#334155]">{meta.subtitulo}</p>
+      </div>
+
+      {aviso && (
+        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534]">
+          {aviso}
+        </div>
+      )}
+
+      {seccion === 'cursos' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={guardarCurso}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              {editCursoId !== null ? 'Editar Curso' : 'Registrar Rama, Curso y Nivel'}
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Rama</label>
+                <select
+                  value={formCurso.rama}
+                  onChange={(e) => setFormCurso({ ...formCurso, rama: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  <option value="Robótica">Robótica</option>
+                  <option value="Programación">Programación</option>
+                  <option value="Idiomas">Idiomas</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Curso *</label>
+                <input
+                  type="text"
+                  required
+                  value={formCurso.nombre}
+                  onChange={(e) => setFormCurso({ ...formCurso, nombre: e.target.value })}
+                  placeholder="Ej. Robótica con ESP32"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Nivel</label>
+                <select
+                  value={formCurso.nivel}
+                  onChange={(e) => setFormCurso({ ...formCurso, nivel: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  <option value="Básico">Básico</option>
+                  <option value="Intermedio">Intermedio</option>
+                  <option value="Avanzado">Avanzado</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+              >
+                {editCursoId !== null ? 'Guardar cambios' : 'Agregar curso'}
+              </button>
+              {editCursoId !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditCursoId(null);
+                    setFormCurso({ rama: 'Robótica', nombre: '', nivel: 'Básico' });
+                  }}
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-xs font-semibold text-[#0F172A]"
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
+                  <th className="px-3 py-2">Rama</th>
+                  <th className="px-3 py-2">Curso</th>
+                  <th className="px-3 py-2">Nivel</th>
+                  <th className="px-3 py-2 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {cursos.map((c) => (
+                  <tr key={c.id}>
+                    <td className="px-3 py-2.5 font-semibold text-[#0057FF]">{c.rama}</td>
+                    <td className="px-3 py-2.5 font-medium text-[#0F172A]">{c.nombre}</td>
+                    <td className="px-3 py-2.5 text-[#334155]">{c.nivel}</td>
+                    <td className="px-3 py-2.5 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditCursoId(c.id);
+                          setFormCurso({ rama: c.rama, nombre: c.nombre, nivel: c.nivel });
+                        }}
+                        className="rounded-lg border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E]"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => eliminarCurso(c.id)}
+                        className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#991B1B]"
+                      >
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {seccion === 'modulos' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarModulo}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Nuevo Módulo de Curso
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Curso</label>
+                <select
+                  value={formModulo.curso}
+                  onChange={(e) => setFormModulo({ ...formModulo, curso: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  {cursos.map((c) => (
+                    <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Título del módulo *</label>
+                <input
+                  type="text"
+                  required
+                  value={formModulo.titulo}
+                  onChange={(e) => setFormModulo({ ...formModulo, titulo: e.target.value })}
+                  placeholder="Ej. Módulo 3: Control PID"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Agregar módulo
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              Orden de Módulos Registrados
+            </h3>
+            {[...modulos]
+              .sort((a, b) => a.orden - b.orden)
+              .map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm"
+                >
+                  <div>
+                    <span className="font-bold text-[#0057FF]">#{m.orden}</span> ·{' '}
+                    <span className="font-semibold text-[#0F172A]">{m.titulo}</span>{' '}
+                    <span className="text-xs text-[#475569]">({m.curso})</span>
+                  </div>
+                  <div className="space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={() => moverModulo(m.id, 'arriba')}
+                      className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                    >
+                      Subir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moverModulo(m.id, 'abajo')}
+                      className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                    >
+                      Bajar
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {seccion === 'grupos' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarGrupo}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Crear Grupo y Asignar Curso, Profesor y Alumnos
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Nombre del grupo *</label>
+                <input
+                  type="text"
+                  required
+                  value={formGrupo.nombre}
+                  onChange={(e) => setFormGrupo({ ...formGrupo, nombre: e.target.value })}
+                  placeholder="Ej. Grupo Vespertino"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Curso</label>
+                <select
+                  value={formGrupo.curso}
+                  onChange={(e) => setFormGrupo({ ...formGrupo, curso: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  {cursos.map((c) => (
+                    <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Profesor</label>
+                <select
+                  value={formGrupo.profesor}
+                  onChange={(e) => setFormGrupo({ ...formGrupo, profesor: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  <option value="">Por asignar</option>
+                  {profesores.map((p) => (
+                    <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Alumnos asignados</label>
+                <input
+                  type="text"
+                  value={formGrupo.alumnos}
+                  onChange={(e) => setFormGrupo({ ...formGrupo, alumnos: e.target.value })}
+                  placeholder={alumnos[0]?.nombre || 'Nombres de alumnos'}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Guardar grupo
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+            {grupos.map((g) => (
+              <div
+                key={g.id}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm space-y-1"
+              >
+                <p className="font-bold text-[#0F172A]">
+                  {g.nombre} · <span className="text-[#0057FF]">{g.curso}</span>
+                </p>
+                <p className="text-xs text-[#334155]">Profesor: {g.profesor || 'Por asignar'}</p>
+                <p className="text-xs text-[#475569]">Alumnos: {g.alumnos || 'Sin alumnos asignados'}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {seccion === 'horarios' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarHorario}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Configurar Horario por Día y Profesor Asignado
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Grupo / Curso *</label>
+                <input
+                  type="text"
+                  required
+                  value={formHorario.referencia}
+                  onChange={(e) => setFormHorario({ ...formHorario, referencia: e.target.value })}
+                  placeholder="Ej. Grupo Sabatino A"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Día de la semana</label>
+                <select
+                  value={formHorario.dias}
+                  onChange={(e) => setFormHorario({ ...formHorario, dias: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  {DIAS_SEMANA.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Profesor asignado</label>
+                <select
+                  value={formHorario.profesor}
+                  onChange={(e) => setFormHorario({ ...formHorario, profesor: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  <option value="Por asignar">Por asignar</option>
+                  {profesores.map((p) => (
+                    <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Horario</label>
+                <input
+                  type="text"
+                  value={formHorario.franja}
+                  onChange={(e) => setFormHorario({ ...formHorario, franja: e.target.value })}
+                  placeholder="Ej. 09:00 - 11:30"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div className="flex flex-col justify-end">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#0057FF] px-4 py-2 text-sm font-bold text-white hover:bg-[#0041C4]"
+                >
+                  Guardar horario
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
+                  <th className="px-3 py-2">Grupo / Curso</th>
+                  <th className="px-3 py-2">Día</th>
+                  <th className="px-3 py-2">Profesor asignado</th>
+                  <th className="px-3 py-2">Franja horaria</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {horarios.map((h) => (
+                  <tr key={h.id}>
+                    <td className="px-3 py-2.5 font-bold text-[#0F172A]">{h.referencia}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#0057FF]">{h.dias}</td>
+                    <td className="px-3 py-2.5 text-[#334155]">{h.profesor || 'Por asignar'}</td>
+                    <td className="px-3 py-2.5 text-[#334155]">{h.franja}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {seccion === 'reportes' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarReporte}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Registrar Reporte de Alumno
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Alumno</label>
+                <select
+                  value={formReporte.alumno}
+                  onChange={(e) => setFormReporte({ ...formReporte, alumno: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  {alumnos.map((a) => (
+                    <option key={a.id} value={a.nombre}>{a.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Periodo</label>
+                <input
+                  type="text"
+                  value={formReporte.periodo}
+                  onChange={(e) => setFormReporte({ ...formReporte, periodo: e.target.value })}
+                  placeholder="Ej. Noviembre 2026"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Evaluación</label>
+                <input
+                  type="text"
+                  value={formReporte.calificacion}
+                  onChange={(e) => setFormReporte({ ...formReporte, calificacion: e.target.value })}
+                  placeholder="Ej. 95/100"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Estado</label>
+                <select
+                  value={formReporte.estado}
+                  onChange={(e) => setFormReporte({ ...formReporte, estado: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                >
+                  <option value="Pendiente">Pendiente</option>
+                  <option value="Entregado">Entregado</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Observaciones</label>
+              <input
+                type="text"
+                value={formReporte.observaciones}
+                onChange={(e) => setFormReporte({ ...formReporte, observaciones: e.target.value })}
+                placeholder="Avances, pendientes o recomendaciones"
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Guardar reporte
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+                Reportes de Alumnos ({reportesFiltrados.length})
+              </h3>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFiltroReporte('todos')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    filtroReporte === 'todos' ? 'bg-[#0057FF] text-white' : 'bg-[#F1F5F9] text-[#0F172A]'
+                  }`}
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroReporte('pendientes')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    filtroReporte === 'pendientes' ? 'bg-[#0057FF] text-white' : 'bg-[#F1F5F9] text-[#0F172A]'
+                  }`}
+                >
+                  Pendientes
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {reportesFiltrados.map((rep) => (
+                <div
+                  key={rep.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1 text-sm">
+                    <p className="font-bold text-[#0F172A]">
+                      {rep.alumno} · <span className="font-normal text-[#475569]">{rep.periodo || 'General'}</span>
+                    </p>
+                    <p className="text-xs text-[#334155]">
+                      Evaluación: {rep.calificacion || '—'} · {rep.observaciones || 'Sin observaciones'}
+                    </p>
+                  </div>
+                  <select
+                    value={rep.estado}
+                    onChange={(e) => cambiarEstadoReporte(rep.id, e.target.value)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                      rep.estado === 'Pendiente'
+                        ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]'
+                        : 'border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]'
+                    }`}
+                  >
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Entregado">Entregado</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {seccion === 'puntos' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarRegla}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Nueva Regla y Valor de Puntos
+            </h3>
+            <p className="text-xs text-[#334155]">
+              Ejemplos base: asistencia, participación, actividades, retos, proyectos destacados o ayuda a compañeros.
+            </p>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Regla o criterio *</label>
+                <input
+                  type="text"
+                  required
+                  value={formRegla.regla}
+                  onChange={(e) => setFormRegla({ ...formRegla, regla: e.target.value })}
+                  placeholder="Ej. Ayuda a compañeros o proyecto destacado"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Valor en puntos</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={formRegla.puntos}
+                  onChange={(e) => setFormRegla({ ...formRegla, puntos: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Guardar regla
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-2">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              Reglas de Puntos Configuradas
+            </h3>
+            {reglasPuntos.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm"
+              >
+                <span className="font-medium text-[#0F172A]">{r.regla}</span>
+                <span className="font-bold text-[#0057FF]">+{r.puntos} pts</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {seccion === 'insignias' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <form
+            onSubmit={guardarInsigniaCatalogo}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              {editInsigniaId !== null ? 'Editar Insignia del Catálogo' : 'Catálogo de Insignias y Criterios'}
+            </h3>
+            <p className="text-xs text-[#334155]">
+              Ejemplos base: Primer Robot, Problem Solver, Innovador, Proyecto Destacado.
+            </p>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Nombre de insignia *</label>
+              <input
+                type="text"
+                required
+                value={formInsigniaCat.nombre}
+                onChange={(e) => setFormInsigniaCat({ ...formInsigniaCat, nombre: e.target.value })}
+                placeholder="Ej. Proyecto Destacado"
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Criterio de obtención</label>
+              <input
+                type="text"
+                value={formInsigniaCat.criterio}
+                onChange={(e) => setFormInsigniaCat({ ...formInsigniaCat, criterio: e.target.value })}
+                placeholder="Ej. Completa retos o presenta proyecto destacado"
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Puntos de bonificación</label>
+              <input
+                type="number"
+                min="0"
+                value={formInsigniaCat.puntos}
+                onChange={(e) => setFormInsigniaCat({ ...formInsigniaCat, puntos: e.target.value })}
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              {editInsigniaId !== null ? 'Guardar cambios' : 'Guardar en catálogo'}
+            </button>
+          </form>
+
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+                Insignias Registradas
+              </h3>
+              {catalogoInsignias.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-[#0F172A]">{item.nombre} (+{item.puntos} pts)</p>
+                    <p className="text-[#475569]">{item.criterio || 'Criterio general'}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditInsigniaId(item.id);
+                      setFormInsigniaCat({
+                        nombre: item.nombre,
+                        criterio: item.criterio,
+                        puntos: item.puntos,
+                      });
+                    }}
+                    className="rounded-lg border border-[#FDE68A] bg-[#FEF3C7] px-2.5 py-1 font-semibold text-[#92400E]"
+                  >
+                    Editar
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={otorgarInsigniaAlumno}
+              className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3"
+            >
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+                Otorgar Insignia a Alumno
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <select
+                  value={asignarInsignia.alumno}
+                  onChange={(e) => setAsignarInsignia({ ...asignarInsignia, alumno: e.target.value })}
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                >
+                  {alumnos.map((a) => (
+                    <option key={a.id} value={a.nombre}>{a.nombre}</option>
+                  ))}
+                </select>
+                <select
+                  value={asignarInsignia.insignia}
+                  onChange={(e) => setAsignarInsignia({ ...asignarInsignia, insignia: e.target.value })}
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                >
+                  {catalogoInsignias.map((c) => (
+                    <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-bold text-white"
+              >
+                Asignar insignia
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {seccion === 'ranking' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+                Clasificación por Grupo / Curso / Periodo
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={filtroGrupoRanking}
+                  onChange={(e) => setFiltroGrupoRanking(e.target.value)}
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                >
+                  <option value="Todos">Todos los grupos / cursos</option>
+                  {gruposRanking.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+                <label className="text-xs font-semibold text-[#334155]">Periodo:</label>
+                <input
+                  type="text"
+                  value={periodoRanking}
+                  onChange={(e) => {
+                    setPeriodoRanking(e.target.value);
+                    guardar(KEYS.periodoRanking, e.target.value);
+                  }}
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
+            </div>
+
+            <p className="text-xs font-semibold text-[#0057FF]">Periodo activo: {periodoRanking}</p>
+
+            <div className="divide-y divide-[#F1F5F9]">
+              {alumnosRankingFiltrados.map((alum, idx) => (
+                <div key={alum.id} className="flex items-center justify-between py-3 text-sm">
+                  <div>
+                    <span className="font-bold text-[#0F172A]">#{idx + 1} · {alum.nombre}</span>
+                    <span className="ml-2 text-xs text-[#475569]">{alum.grupo || 'Sin grupo'}</span>
+                  </div>
+                  <span className="font-bold text-[#0057FF]">{alum.puntos ?? 0} pts</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              Reconocimiento (Premio Anual / Mayor Puntuación)
+            </h3>
+            <p className="text-xs text-[#334155]">{reconocimiento.criterio}</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={reconocimiento.titulo}
+                onChange={(e) => {
+                  const act = { ...reconocimiento, titulo: e.target.value };
+                  setReconocimiento(act);
+                  guardar(KEYS.reconocimientoConfig, act);
+                }}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A]"
+              />
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs">
+                Mayor puntuación actual:{' '}
+                <span className="font-bold text-[#0057FF]">
+                  {liderGeneral ? `${liderGeneral.nombre} (${liderGeneral.puntos ?? 0} pts)` : 'Sin registros'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {seccion === 'materiales' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarMaterial}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Nuevo Recurso o Material para Alumnos
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <input
+                type="text"
+                required
+                value={formMaterial.titulo}
+                onChange={(e) => setFormMaterial({ ...formMaterial, titulo: e.target.value })}
+                placeholder="Título del recurso *"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <select
+                value={formMaterial.tipo}
+                onChange={(e) => setFormMaterial({ ...formMaterial, tipo: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              >
+                <option value="Documento">Documento</option>
+                <option value="Video">Video</option>
+                <option value="Actividad">Actividad</option>
+                <option value="Recurso">Recurso</option>
+              </select>
+              <select
+                value={formMaterial.curso}
+                onChange={(e) => setFormMaterial({ ...formMaterial, curso: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              >
+                {cursos.map((c) => (
+                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={formMaterial.recurso}
+                onChange={(e) => setFormMaterial({ ...formMaterial, recurso: e.target.value })}
+                placeholder="Enlace o ruta del archivo"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Guardar material
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-2">
+            {materiales.map((m) => (
+              <div
+                key={m.id}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-sm"
+              >
+                <p className="font-bold text-[#0F172A]">
+                  {m.titulo} · <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
+                </p>
+                <p className="text-xs text-[#475569]">Curso: {m.curso} · {m.recurso || 'Sin enlace'}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {seccion === 'clases-muestra' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={agregarClaseMuestra}
+            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Registrar / Gestionar Reserva de Clase Muestra
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <input
+                type="text"
+                required
+                value={formClase.alumno}
+                onChange={(e) => setFormClase({ ...formClase, alumno: e.target.value })}
+                placeholder="Nombre del alumno *"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <input
+                type="number"
+                min="4"
+                max="99"
+                value={formClase.edad}
+                onChange={(e) => setFormClase({ ...formClase, edad: e.target.value })}
+                placeholder="Edad"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <input
+                type="text"
+                required
+                value={formClase.tutor}
+                onChange={(e) => setFormClase({ ...formClase, tutor: e.target.value })}
+                placeholder="Nombre del tutor *"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <input
+                type="text"
+                value={formClase.telefono}
+                onChange={(e) => setFormClase({ ...formClase, telefono: e.target.value })}
+                placeholder="Teléfono"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <input
+                type="email"
+                value={formClase.correo}
+                onChange={(e) => setFormClase({ ...formClase, correo: e.target.value })}
+                placeholder="Correo electrónico"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <select
+                value={formClase.programa}
+                onChange={(e) => setFormClase({ ...formClase, programa: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              >
+                <option value="Robótica">Robótica</option>
+                <option value="Programación">Programación</option>
+                <option value="Idiomas">Idiomas</option>
+              </select>
+              <input
+                type="date"
+                value={formClase.fecha}
+                onChange={(e) => setFormClase({ ...formClase, fecha: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              />
+              <select
+                value={formClase.profesor}
+                onChange={(e) => setFormClase({ ...formClase, profesor: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+              >
+                <option value="Por asignar">Profesor: Por asignar</option>
+                {profesores.map((p) => (
+                  <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
+            >
+              Guardar reserva
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+            {clasesMuestra.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm lg:flex-row lg:items-center"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-bold text-[#0F172A]">
+                    {c.alumno} {c.edad ? `(${c.edad} años)` : ''} ·{' '}
+                    <span className="text-[#0057FF]">{c.programa}</span>
+                  </p>
+                  <p className="text-xs text-[#334155]">
+                    Tutor: {c.tutor} {c.telefono ? `· Tel: ${c.telefono}` : ''}{' '}
+                    {c.correo ? `· ${c.correo}` : ''}
+                  </p>
+                  <p className="text-xs text-[#475569]">
+                    Fecha: {c.fecha || 'Por definir'} · Horario: {c.hora || 'Por definir'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={c.profesor || 'Por asignar'}
+                    onChange={(e) => actualizarCampoClase(c.id, 'profesor', e.target.value)}
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                  >
+                    <option value="Por asignar">Profesor: Por asignar</option>
+                    {profesores.map((p) => (
+                      <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={c.estado || 'Pendiente'}
+                    onChange={(e) => actualizarCampoClase(c.id, 'estado', e.target.value)}
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                  >
+                    {ESTADOS_CLASE_MUESTRA.map((est) => (
+                      <option key={est} value={est}>{est}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {seccion === 'calendario' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              Clases Muestra Programadas
+            </h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {clasesMuestra.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm space-y-1"
+                >
+                  <p className="text-xs font-bold uppercase text-[#0057FF]">
+                    {c.fecha || 'Sin fecha'} · {c.hora || 'Sin hora'}
+                  </p>
+                  <p className="font-bold text-[#0F172A]">
+                    {c.alumno} ({c.programa})
+                  </p>
+                  <p className="text-xs text-[#334155]">
+                    Profesor: {c.profesor || 'Por asignar'} · Estado: {c.estado || 'Pendiente'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              Horarios Registrados
+            </h3>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {horarios.map((h) => (
+                <div
+                  key={h.id}
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs"
+                >
+                  <p className="font-bold text-[#0F172A]">
+                    {h.referencia} · {h.dias}
+                  </p>
+                  <p className="text-[#475569]">
+                    Profesor: {h.profesor || 'Por asignar'} · {h.franja}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
