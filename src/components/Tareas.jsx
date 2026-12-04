@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-export default function Tareas() {
-  const [tareas, setTareas] = useState([]);
-  const [alumnos, setAlumnos] = useState([]);
+export default function Planeaciones() {
+  const [planeaciones, setPlaneaciones] = useState([]);
+  const [profesores, setProfesores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
@@ -13,7 +13,6 @@ export default function Tareas() {
   const formInicial = {
     titulo: '',
     descripcion: '',
-    puntos_maximos: 100,
     fecha_entrega: '',
     alumno_id: '',
   };
@@ -31,19 +30,19 @@ export default function Tareas() {
 
   const cargarDatos = async () => {
     setLoading(true);
-    const [{ data: tareasData, error: tareasError }, { data: alumnosData }] =
+    const [{ data: tareasData, error: tareasError }, { data: profData }] =
       await Promise.all([
         supabase.from('tareas').select('*').order('id', { ascending: false }),
-        supabase.from('alumnos').select('id, nombre, grupo').order('nombre', { ascending: true }),
+        supabase.from('profesores').select('id, nombre, especialidad').order('nombre', { ascending: true }),
       ]);
 
     if (tareasError) {
-      mostrarAlerta('error', `Error al cargar tareas: ${tareasError.message}`);
+      mostrarAlerta('error', `Error al cargar planeaciones: ${tareasError.message}`);
     } else {
-      setTareas(tareasData || []);
+      setPlaneaciones(tareasData || []);
     }
 
-    setAlumnos(alumnosData || []);
+    setProfesores(profData || []);
     setLoading(false);
   };
 
@@ -61,7 +60,7 @@ export default function Tareas() {
     e.preventDefault();
 
     if (!form.titulo.trim()) {
-      mostrarAlerta('error', 'El título de la tarea es obligatorio.');
+      mostrarAlerta('error', 'El título de la planeación es obligatorio.');
       return;
     }
 
@@ -70,7 +69,6 @@ export default function Tareas() {
     const payload = {
       titulo: form.titulo.trim(),
       descripcion: form.descripcion.trim() || null,
-      puntos_maximos: Number(form.puntos_maximos) || 100,
       fecha_entrega: form.fecha_entrega ? form.fecha_entrega : null,
       alumno_id: form.alumno_id ? Number(form.alumno_id) : null,
     };
@@ -82,9 +80,9 @@ export default function Tareas() {
         .eq('id', editandoId);
 
       if (error) {
-        mostrarAlerta('error', `No se pudo actualizar la tarea: ${error.message}`);
+        mostrarAlerta('error', `No se pudo actualizar la planeación: ${error.message}`);
       } else {
-        mostrarAlerta('exito', 'Tarea actualizada correctamente.');
+        mostrarAlerta('exito', 'Planeación actualizada correctamente.');
         limpiarFormulario();
         await cargarDatos();
       }
@@ -94,9 +92,9 @@ export default function Tareas() {
         .insert([payload]);
 
       if (error) {
-        mostrarAlerta('error', `No se pudo registrar la tarea: ${error.message}`);
+        mostrarAlerta('error', `No se pudo registrar la planeación: ${error.message}`);
       } else {
-        mostrarAlerta('exito', 'Tarea registrada correctamente.');
+        mostrarAlerta('exito', 'Planeación registrada correctamente.');
         limpiarFormulario();
         await cargarDatos();
       }
@@ -105,50 +103,49 @@ export default function Tareas() {
     setGuardando(false);
   };
 
-  const iniciarEdicion = (tarea) => {
-    setEditandoId(tarea.id);
+  const iniciarEdicion = (item) => {
+    setEditandoId(item.id);
     setForm({
-      titulo: tarea.titulo || '',
-      descripcion: tarea.descripcion || '',
-      puntos_maximos: tarea.puntos_maximos ?? 100,
-      fecha_entrega: tarea.fecha_entrega ? String(tarea.fecha_entrega).slice(0, 10) : '',
-      alumno_id: tarea.alumno_id ?? '',
+      titulo: item.titulo || '',
+      descripcion: item.descripcion || '',
+      fecha_entrega: item.fecha_entrega ? String(item.fecha_entrega).slice(0, 10) : '',
+      alumno_id: item.alumno_id ?? '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const eliminarTarea = async (tarea) => {
+  const eliminarPlaneacion = async (item) => {
     const confirmar = window.confirm(
-      `¿Seguro que deseas eliminar la tarea "${tarea.titulo}"?`
+      `¿Seguro que deseas eliminar la planeación "${item.titulo}"?`
     );
     if (!confirmar) return;
 
     const { error } = await supabase
       .from('tareas')
       .delete()
-      .eq('id', tarea.id);
+      .eq('id', item.id);
 
     if (error) {
       mostrarAlerta('error', `No se pudo eliminar: ${error.message}`);
     } else {
-      mostrarAlerta('exito', 'Tarea eliminada.');
-      if (editandoId === tarea.id) limpiarFormulario();
+      mostrarAlerta('exito', 'Planeación eliminada.');
+      if (editandoId === item.id) limpiarFormulario();
       await cargarDatos();
     }
   };
 
-  const obtenerNombreAlumno = (alumnoId) => {
-    if (!alumnoId) return 'General / Sin asignar';
-    const encontrado = alumnos.find((a) => a.id === alumnoId);
-    return encontrado ? encontrado.nombre : `Alumno #${alumnoId}`;
+  const obtenerNombreProfesor = (profId) => {
+    if (!profId) return 'General / Sin asignar';
+    const encontrado = profesores.find((p) => p.id === profId);
+    return encontrado ? encontrado.nombre : `Docente #${profId}`;
   };
 
-  const tareasFiltradas = tareas.filter((t) => {
+  const planeacionesFiltradas = planeaciones.filter((p) => {
     const termino = busqueda.toLowerCase();
     return (
-      (t.titulo || '').toLowerCase().includes(termino) ||
-      (t.descripcion || '').toLowerCase().includes(termino) ||
-      obtenerNombreAlumno(t.alumno_id).toLowerCase().includes(termino)
+      (p.titulo || '').toLowerCase().includes(termino) ||
+      (p.descripcion || '').toLowerCase().includes(termino) ||
+      obtenerNombreProfesor(p.alumno_id).toLowerCase().includes(termino)
     );
   });
 
@@ -157,14 +154,14 @@ export default function Tareas() {
       <div className="flex flex-col justify-between gap-4 rounded-2xl bg-white p-6 shadow-sm border border-slate-200 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">
-            Prácticas y Tareas · Cobot Academy
+            Planeaciones Docentes · Cobot Academy
           </h2>
           <p className="text-sm text-slate-600">
-            Asigna, edita y consulta prácticas de robótica, sensores y programación.
+            Registro y revisión de planeaciones de maestros para seguimiento de administración.
           </p>
         </div>
         <span className="inline-flex w-fit items-center rounded-full bg-indigo-50 px-3.5 py-1.5 text-sm font-semibold text-indigo-700">
-          Total: {tareas.length}
+          Total: {planeaciones.length}
         </span>
       </div>
 
@@ -186,7 +183,7 @@ export default function Tareas() {
       >
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-900">
-            {editandoId ? 'Editar Tarea / Práctica' : 'Nueva Tarea / Práctica'}
+            {editandoId ? 'Editar Planeación' : 'Nueva Planeación'}
           </h3>
           {editandoId && (
             <button
@@ -202,14 +199,14 @@ export default function Tareas() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <label className="mb-1 block text-sm font-medium text-slate-800">
-              Título de la práctica / tarea *
+              Título o tema de planeación *
             </label>
             <input
               type="text"
               name="titulo"
               value={form.titulo}
               onChange={handleChange}
-              placeholder="Ej. Práctica 3: Control de LED y sensor con ESP32"
+              placeholder="Ej. Planeación Sem. 3: Sensores ultrasónicos y lógica en ZMROBO"
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
               required
             />
@@ -217,7 +214,7 @@ export default function Tareas() {
 
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-800">
-              Alumno asignado
+              Profesor / Docente
             </label>
             <select
               name="alumno_id"
@@ -225,10 +222,10 @@ export default function Tareas() {
               onChange={handleChange}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             >
-              <option value="">Sin asignar / General</option>
-              {alumnos.map((alumno) => (
-                <option key={alumno.id} value={alumno.id}>
-                  {alumno.nombre} {alumno.grupo ? `(${alumno.grupo})` : ''}
+              <option value="">General / Sin asignar</option>
+              {profesores.map((prof) => (
+                <option key={prof.id} value={prof.id}>
+                  {prof.nombre} {prof.especialidad ? `(${prof.especialidad})` : ''}
                 </option>
               ))}
             </select>
@@ -236,21 +233,7 @@ export default function Tareas() {
 
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-800">
-              Puntos máximos
-            </label>
-            <input
-              type="number"
-              name="puntos_maximos"
-              value={form.puntos_maximos}
-              onChange={handleChange}
-              min="1"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-800">
-              Fecha de entrega
+              Fecha de clase / sesión
             </label>
             <input
               type="date"
@@ -261,16 +244,16 @@ export default function Tareas() {
             />
           </div>
 
-          <div className="md:col-span-2 lg:col-span-1">
+          <div className="md:col-span-2 lg:col-span-2">
             <label className="mb-1 block text-sm font-medium text-slate-800">
-              Descripción
+              Objetivo, actividades o materiales de planeación
             </label>
             <input
               type="text"
               name="descripcion"
               value={form.descripcion}
               onChange={handleChange}
-              placeholder="Instrucciones o montaje..."
+              placeholder="Objetivo de la sesión, dinámica, práctica o recursos..."
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
           </div>
@@ -286,7 +269,7 @@ export default function Tareas() {
               ? 'Guardando...'
               : editandoId
               ? 'Guardar cambios'
-              : 'Registrar tarea'}
+              : 'Registrar planeación'}
           </button>
 
           <button
@@ -302,67 +285,63 @@ export default function Tareas() {
       <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <h3 className="text-lg font-semibold text-slate-900">
-            Lista de Tareas
+            Planeaciones Registradas
           </h3>
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por título, descripción o alumno..."
+            placeholder="Buscar por tema, objetivo o profesor..."
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none sm:w-80"
           />
         </div>
 
         {loading ? (
           <p className="py-8 text-center text-sm text-slate-600">
-            Cargando tareas desde Supabase...
+            Cargando planeaciones desde Supabase...
           </p>
-        ) : tareasFiltradas.length === 0 ? (
+        ) : planeacionesFiltradas.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-600">
-            No hay tareas registradas que coincidan.
+            No hay planeaciones registradas que coincidan.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Título</th>
-                  <th className="px-4 py-3">Descripción</th>
-                  <th className="px-4 py-3">Alumno</th>
-                  <th className="px-4 py-3">Puntos máx.</th>
-                  <th className="px-4 py-3">Entrega</th>
+                  <th className="px-4 py-3">Tema / Planeación</th>
+                  <th className="px-4 py-3">Detalle / Objetivo</th>
+                  <th className="px-4 py-3">Profesor</th>
+                  <th className="px-4 py-3">Fecha</th>
                   <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tareasFiltradas.map((tarea) => (
-                  <tr key={tarea.id} className="hover:bg-slate-50">
+                {planeacionesFiltradas.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">
-                      {tarea.titulo}
+                      {item.titulo}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {tarea.descripcion || '—'}
+                      {item.descripcion || '—'}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {obtenerNombreAlumno(tarea.alumno_id)}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-indigo-700">
-                      {tarea.puntos_maximos ?? 100}
+                      {obtenerNombreProfesor(item.alumno_id)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {tarea.fecha_entrega || 'Sin fecha'}
+                      {item.fecha_entrega || 'Sin fecha'}
                     </td>
                     <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => iniciarEdicion(tarea)}
+                        onClick={() => iniciarEdicion(item)}
                         className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"
                       >
                         Editar
                       </button>
                       <button
                         type="button"
-                        onClick={() => eliminarTarea(tarea)}
+                        onClick={() => eliminarPlaneacion(item)}
                         className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                       >
                         Eliminar

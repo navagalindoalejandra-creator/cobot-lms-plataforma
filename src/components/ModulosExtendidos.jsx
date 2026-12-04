@@ -72,7 +72,10 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
       { id: 2, curso: 'Robótica ZMROBO', titulo: 'Módulo 2: Sensores y lógica', orden: 2 },
     ])
   );
-  const [formModulo, setFormModulo] = useState({ curso: 'Robótica ZMROBO', titulo: '' });
+  const [formModulo, setFormModulo] = useState({
+  curso_id: '',
+  titulo: '',
+});
 
   const [grupos, setGrupos] = useState(() =>
     leer(KEYS.grupos, [
@@ -86,11 +89,11 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
     ])
   );
   const [formGrupo, setFormGrupo] = useState({
-    nombre: '',
-    curso: 'Robótica ZMROBO',
-    profesor: '',
-    alumnos: '',
-  });
+  nombre: '',
+  curso: 'Robótica ZMROBO',
+  profesor: '',
+  alumnos: [],
+});
 
   const [horarios, setHorarios] = useState(() =>
     leer(KEYS.horarios, [
@@ -240,6 +243,56 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
       const listaProf = profData || [];
       setAlumnos(listaAlum);
       setProfesores(listaProf);
+      
+
+      // Cargar cursos desde Supabase
+      const { data: cursosData, error: cursosError } = await supabase
+        .from('cursos')
+        .select('id, rama, nombre, nivel, estado')
+        .order('nombre', { ascending: true });
+
+      if (cursosError) {
+        console.error('Error al cargar cursos:', cursosError);
+      } else if (cursosData && cursosData.length > 0) {
+        setCursos(cursosData);
+      } else if (cursos.length > 0) {
+        // Pasar los cursos que estaban en localStorage
+        // a Supabase si la tabla todavía está vacía.
+        const cursosIniciales = cursos.map((c) => ({
+          rama: c.rama,
+          nombre: c.nombre,
+          nivel: c.nivel,
+        }));
+
+        const { data: cursosMigrados, error: migracionError } =
+          await supabase
+            .from('cursos')
+            .insert(cursosIniciales)
+            .select('id, rama, nombre, nivel, estado');
+
+        if (migracionError) {
+          console.error('Error al migrar cursos:', migracionError);
+        } else {
+          setCursos(cursosMigrados || []);
+        }
+      } else {
+        setCursos([]);
+      }
+
+      
+      // Cargar módulos desde Supabase
+      const { data: modulosData, error: modulosError } = await supabase
+        .from('modulos')
+        .select('id, curso_id, nombre, descripcion, orden, estado')
+        .order('orden', { ascending: true });
+
+      if (modulosError) {
+        console.error('Error al cargar módulos:', modulosError);
+        notificar('No se pudieron cargar los módulos.');
+      } else {
+        setModulos(modulosData || []);
+      }
+
 
       if (listaAlum.length > 0) {
         setFormReporte((p) => ({ ...p, alumno: p.alumno || listaAlum[0].nombre }));
@@ -275,81 +328,233 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
     notificar(`Enlace para agendar clase muestra listo: ${enlace}`);
   };
 
-  const guardarCurso = (e) => {
-    e.preventDefault();
-    if (!formCurso.nombre.trim()) return;
-    let lista;
-    if (editCursoId !== null) {
-      lista = cursos.map((c) => (c.id === editCursoId ? { ...c, ...formCurso } : c));
-      setEditCursoId(null);
-      notificar('Curso actualizado.');
-    } else {
-      lista = [{ id: Date.now(), ...formCurso }, ...cursos];
-      notificar('Rama, curso y nivel registrados.');
+  
+const guardarCurso = async (e) => {
+  e.preventDefault();
+
+  if (!formCurso.nombre.trim()) return;
+
+  const datosCurso = {
+    rama: formCurso.rama,
+    nombre: formCurso.nombre.trim(),
+    nivel: formCurso.nivel,
+  };
+
+  if (editCursoId !== null) {
+    const { data, error } = await supabase
+      .from('cursos')
+      .update(datosCurso)
+      .eq('id', editCursoId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error al actualizar curso:', error);
+      notificar(`No se pudo actualizar el curso: ${error.message}`);
+      return;
     }
-    setCursos(lista);
-    guardar(KEYS.cursos, lista);
-    setFormCurso({ rama: 'Robótica', nombre: '', nivel: 'Básico' });
+
+    setCursos((anteriores) =>
+      anteriores.map((c) => c.id === editCursoId ? data : c)
+    );
+
+    setEditCursoId(null);
+    notificar('Curso actualizado correctamente en Supabase.');
+  } else {
+    const { data, error } = await supabase
+      .from('cursos')
+      .insert([datosCurso])
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error al registrar curso:', error);
+      notificar(`No se pudo registrar el curso: ${error.message}`);
+      return;
+    }
+
+    setCursos((anteriores) => [data, ...anteriores]);
+    notificar('Curso registrado correctamente en Supabase.');
+  }
+
+  setFormCurso({
+    rama: 'Robótica',
+    nombre: '',
+    nivel: 'Básico',
+  });
+};
+
+
+  
+const eliminarCurso = async (id) => {
+  const { error } = await supabase
+    .from('cursos')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    console.error('Error al eliminar curso:', error);
+    notificar(`No se pudo eliminar: ${error.message}`);
+    return;
+  }
+
+  setCursos((anteriores) =>
+    anteriores.filter((c) => c.id !== id)
+  );
+
+  if (editCursoId === id) {
+    setEditCursoId(null);
+    setFormCurso({
+      rama: 'Robótica',
+      nombre: '',
+      nivel: 'Básico',
+    });
+  }
+
+  notificar('Curso eliminado de Supabase.');
+};
+
+
+
+const agregarModulo = async (e) => {
+  e.preventDefault();
+
+  if (!formModulo.curso_id || !formModulo.titulo.trim()) {
+    notificar('Selecciona un curso y escribe el título del módulo.');
+    return;
+  }
+
+  const cursoId = Number(formModulo.curso_id);
+
+  const { data: modulosExistentes, error: consultaError } = await supabase
+    .from('modulos')
+    .select('orden')
+    .eq('curso_id', cursoId)
+    .order('orden', { ascending: false })
+    .limit(1);
+
+  if (consultaError) {
+    console.error('Error al consultar módulos:', consultaError);
+    notificar('No se pudo consultar el orden de los módulos.');
+    return;
+  }
+
+  const siguienteOrden =
+    modulosExistentes && modulosExistentes.length > 0
+      ? modulosExistentes[0].orden + 1
+      : 1;
+
+  const nuevoModulo = {
+    curso_id: cursoId,
+    nombre: formModulo.titulo.trim(),
+    orden: siguienteOrden,
   };
 
-  const eliminarCurso = (id) => {
-    const lista = cursos.filter((c) => c.id !== id);
-    setCursos(lista);
-    guardar(KEYS.cursos, lista);
-    notificar('Curso eliminado.');
-  };
+  const { data, error } = await supabase
+    .from('modulos')
+    .insert([nuevoModulo])
+    .select()
+    .single();
 
-  const agregarModulo = (e) => {
-    e.preventDefault();
-    if (!formModulo.titulo.trim()) return;
-    const modulosCurso = modulos.filter((m) => m.curso === formModulo.curso);
-    const siguienteOrden = modulosCurso.length + 1;
-    const lista = [
-      ...modulos,
-      { id: Date.now(), curso: formModulo.curso, titulo: formModulo.titulo.trim(), orden: siguienteOrden },
-    ];
-    setModulos(lista);
-    guardar(KEYS.modulos, lista);
-    setFormModulo({ ...formModulo, titulo: '' });
-    notificar('Módulo agregado al curso.');
-  };
+  if (error) {
+    console.error('Error al registrar módulo:', error);
+    notificar(`No se pudo registrar el módulo: ${error.message}`);
+    return;
+  }
 
-  const moverModulo = (id, direccion) => {
-    const objetivo = modulos.find((m) => m.id === id);
-    if (!objetivo) return;
-    const mismos = modulos
-      .filter((m) => m.curso === objetivo.curso)
-      .sort((a, b) => a.orden - b.orden);
-    const idx = mismos.findIndex((m) => m.id === id);
-    const destino = direccion === 'arriba' ? idx - 1 : idx + 1;
-    if (destino < 0 || destino >= mismos.length) return;
+  setModulos((anteriores) => [...anteriores, data]);
 
-    const copia = [...mismos];
-    const temp = copia[idx];
-    copia[idx] = copia[destino];
-    copia[destino] = temp;
+  setFormModulo({
+    curso_id: String(cursoId),
+    titulo: '',
+  });
 
-    const reordenados = copia.map((item, i) => ({ ...item, orden: i + 1 }));
-    const otros = modulos.filter((m) => m.curso !== objetivo.curso);
-    const listaFinal = [...otros, ...reordenados];
-    setModulos(listaFinal);
-    guardar(KEYS.modulos, listaFinal);
-  };
+  notificar('Módulo registrado correctamente en Supabase.');
+};
+
+
+ 
+const moverModulo = async (id, direccion) => {
+  const objetivo = modulos.find((m) => m.id === id);
+
+  if (!objetivo) return;
+
+  const mismos = modulos
+    .filter((m) => Number(m.curso_id) === Number(objetivo.curso_id))
+    .sort((a, b) => a.orden - b.orden);
+
+  const idx = mismos.findIndex((m) => m.id === id);
+  const destino = direccion === 'arriba' ? idx - 1 : idx + 1;
+
+  if (destino < 0 || destino >= mismos.length) return;
+
+  const copia = [...mismos];
+
+  const temp = copia[idx];
+  copia[idx] = copia[destino];
+  copia[destino] = temp;
+
+  const reordenados = copia.map((item, i) => ({
+    ...item,
+    orden: i + 1,
+  }));
+
+  const actualizaciones = await Promise.all(
+    reordenados.map((item) =>
+      supabase
+        .from('modulos')
+        .update({ orden: item.orden })
+        .eq('id', item.id)
+    )
+  );
+
+  const errorActualizacion = actualizaciones.find((r) => r.error);
+
+  if (errorActualizacion) {
+    console.error('Error al cambiar el orden:', errorActualizacion.error);
+    notificar('No se pudo actualizar el orden de los módulos.');
+    return;
+  }
+
+  setModulos((anteriores) => [
+    ...anteriores.filter(
+      (m) => Number(m.curso_id) !== Number(objetivo.curso_id)
+    ),
+    ...reordenados,
+  ]);
+
+  notificar('Orden de módulos actualizado correctamente.');
+};
+
 
   const agregarGrupo = (e) => {
-    e.preventDefault();
-    if (!formGrupo.nombre.trim()) return;
-    const lista = [{ id: Date.now(), ...formGrupo }, ...grupos];
-    setGrupos(lista);
-    guardar(KEYS.grupos, lista);
-    setFormGrupo({
-      nombre: '',
-      curso: cursos[0]?.nombre || 'Robótica ZMROBO',
-      profesor: profesores[0]?.nombre || '',
-      alumnos: '',
-    });
-    notificar('Grupo creado y asignaciones guardadas.');
-  };
+  e.preventDefault();
+
+  if (!formGrupo.nombre.trim()) return;
+
+  const lista = [
+    {
+      id: Date.now(),
+      ...formGrupo,
+      alumnos: Array.isArray(formGrupo.alumnos)
+        ? formGrupo.alumnos
+        : [],
+    },
+    ...grupos,
+  ];
+
+  setGrupos(lista);
+  guardar(KEYS.grupos, lista);
+
+  setFormGrupo({
+    nombre: '',
+    curso: cursos[0]?.nombre || 'Robótica ZMROBO',
+    profesor: profesores[0]?.nombre || '',
+    alumnos: [],
+  });
+
+  notificar('Grupo creado y asignaciones guardadas.');
+};
 
   const agregarHorario = (e) => {
     e.preventDefault();
@@ -683,85 +888,134 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
         </div>
       )}
 
-      {seccion === 'modulos' && (
-        <div className="space-y-6">
-          <form
-            onSubmit={agregarModulo}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+      
+{seccion === 'modulos' && (
+  <div className="space-y-6">
+    <form
+      onSubmit={agregarModulo}
+      className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+    >
+      <h3 style={{ color: '#0F172A' }} className="text-lg font-bold">
+        Nuevo Módulo de Curso
+      </h3>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+            Curso
+          </label>
+
+          <select
+            value={formModulo.curso_id || ''}
+            onChange={(e) =>
+              setFormModulo({
+                ...formModulo,
+                curso_id: e.target.value,
+              })
+            }
+            required
+            className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
-              Nuevo Módulo de Curso
-            </h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <option value="">Selecciona un curso</option>
+
+            {cursos.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+            Título del módulo *
+          </label>
+
+          <input
+            type="text"
+            required
+            value={formModulo.titulo}
+            onChange={(e) =>
+              setFormModulo({
+                ...formModulo,
+                titulo: e.target.value,
+              })
+            }
+            placeholder="Ej. Módulo 1: Introducción"
+            className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+          />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={cursos.length === 0}
+        className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4] disabled:opacity-50"
+      >
+        Agregar módulo
+      </button>
+
+      {cursos.length === 0 && (
+        <p className="text-sm text-amber-600">
+          Primero debes registrar un curso.
+        </p>
+      )}
+    </form>
+
+    <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+      <h3 style={{ color: '#0F172A' }} className="text-base font-bold">
+        Orden de Módulos Registrados
+      </h3>
+
+      {[...modulos]
+        .sort((a, b) => a.orden - b.orden)
+        .map((m) => {
+          const cursoRelacionado = cursos.find(
+            (c) => Number(c.id) === Number(m.curso_id)
+          );
+
+          return (
+            <div
+              key={m.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm"
+            >
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Curso</label>
-                <select
-                  value={formModulo.curso}
-                  onChange={(e) => setFormModulo({ ...formModulo, curso: e.target.value })}
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-                >
-                  {cursos.map((c) => (
-                    <option key={c.id} value={c.nombre}>{c.nombre}</option>
-                  ))}
-                </select>
+                <span className="font-bold text-[#0057FF]">
+                  #{m.orden}
+                </span>
+                {' · '}
+                <span className="font-semibold text-[#0F172A]">
+                  {m.nombre}
+                </span>
+                <span className="text-xs text-[#475569]">
+                  {' '}({cursoRelacionado?.nombre || 'Curso no encontrado'})
+                </span>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Título del módulo *</label>
-                <input
-                  type="text"
-                  required
-                  value={formModulo.titulo}
-                  onChange={(e) => setFormModulo({ ...formModulo, titulo: e.target.value })}
-                  placeholder="Ej. Módulo 3: Control PID"
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-                />
+
+              <div className="space-x-1.5">
+                <button
+                  type="button"
+                  onClick={() => moverModulo(m.id, 'arriba')}
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                >
+                  Subir
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => moverModulo(m.id, 'abajo')}
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                >
+                  Bajar
+                </button>
               </div>
             </div>
-            <button
-              type="submit"
-              className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4]"
-            >
-              Agregar módulo
-            </button>
-          </form>
+          );
+        })}
+    </div>
+  </div>
+)}
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
-              Orden de Módulos Registrados
-            </h3>
-            {[...modulos]
-              .sort((a, b) => a.orden - b.orden)
-              .map((m) => (
-                <div
-                  key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm"
-                >
-                  <div>
-                    <span className="font-bold text-[#0057FF]">#{m.orden}</span> ·{' '}
-                    <span className="font-semibold text-[#0F172A]">{m.titulo}</span>{' '}
-                    <span className="text-xs text-[#475569]">({m.curso})</span>
-                  </div>
-                  <div className="space-x-1.5">
-                    <button
-                      type="button"
-                      onClick={() => moverModulo(m.id, 'arriba')}
-                      className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
-                    >
-                      Subir
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moverModulo(m.id, 'abajo')}
-                      className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
-                    >
-                      Bajar
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        </div>
-      )}
 
       {seccion === 'grupos' && (
         <div className="space-y-6">
@@ -810,15 +1064,35 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Alumnos asignados</label>
-                <input
-                  type="text"
-                  value={formGrupo.alumnos}
-                  onChange={(e) => setFormGrupo({ ...formGrupo, alumnos: e.target.value })}
-                  placeholder={alumnos[0]?.nombre || 'Nombres de alumnos'}
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-                />
-              </div>
+  <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+    Alumnos asignados
+  </label>
+
+  <select
+    multiple
+    value={formGrupo.alumnos}
+    onChange={(e) =>
+      setFormGrupo({
+        ...formGrupo,
+        alumnos: Array.from(
+          e.target.selectedOptions,
+          (option) => option.value
+        ),
+      })
+    }
+    className="w-full min-h-[120px] rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+  >
+    {alumnos.map((a) => (
+      <option key={a.id} value={a.nombre}>
+        {a.nombre}
+      </option>
+    ))}
+  </select>
+
+  <p className="mt-1 text-xs text-[#64748B]">
+    Puedes seleccionar varios alumnos manteniendo presionada la tecla Ctrl.
+  </p>
+</div>
             </div>
             <button
               type="submit"
@@ -838,7 +1112,12 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
                   {g.nombre} · <span className="text-[#0057FF]">{g.curso}</span>
                 </p>
                 <p className="text-xs text-[#334155]">Profesor: {g.profesor || 'Por asignar'}</p>
-                <p className="text-xs text-[#475569]">Alumnos: {g.alumnos || 'Sin alumnos asignados'}</p>
+                <p className="text-xs text-[#475569]">
+  Alumnos:{' '}
+  {Array.isArray(g.alumnos)
+    ? g.alumnos.join(', ') || 'Sin alumnos asignados'
+    : g.alumnos || 'Sin alumnos asignados'}
+</p>
               </div>
             ))}
           </div>
@@ -855,17 +1134,31 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
               Configurar Horario por Día y Profesor Asignado
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Grupo / Curso *</label>
-                <input
-                  type="text"
-                  required
-                  value={formHorario.referencia}
-                  onChange={(e) => setFormHorario({ ...formHorario, referencia: e.target.value })}
-                  placeholder="Ej. Grupo Sabatino A"
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-                />
-              </div>
+              
+<div>
+  <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+    Grupo *
+  </label>
+  <select
+    required
+    value={formHorario.referencia}
+    onChange={(e) =>
+      setFormHorario({
+        ...formHorario,
+        referencia: e.target.value,
+      })
+    }
+    className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+  >
+    <option value="">Selecciona un grupo</option>
+    {grupos.map((g) => (
+      <option key={g.id} value={g.nombre}>
+        {g.nombre}
+      </option>
+    ))}
+  </select>
+</div>
+
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Día de la semana</label>
@@ -1387,7 +1680,7 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
                 className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-sm"
               >
                 <p className="font-bold text-[#0F172A]">
-                  {m.titulo} · <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
+                  {m.nombre}· <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
                 </p>
                 <p className="text-xs text-[#475569]">Curso: {m.curso} · {m.recurso || 'Sin enlace'}</p>
               </div>

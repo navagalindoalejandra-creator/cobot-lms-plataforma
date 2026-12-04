@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 import Alumnos from './components/Alumnos';
 import Profesores from './components/Profesores';
@@ -56,7 +56,7 @@ function LogoCobotAcademy({ compact = false }) {
 
 function IconoMenu({ id, activo }) {
   const cls = `h-4 w-4 shrink-0 transition-transform duration-150 ${
-    activo ? 'text-white scale-105' : 'text-[#0057FF]'
+    activo ? 'text-[#0057FF]' : 'text-[#94A3B8]'
   }`;
 
   switch (id) {
@@ -118,7 +118,8 @@ function IconoMenu({ id, activo }) {
       );
     case 'reportes':
     case 'reportes-historial':
-    case 'tareas':
+    case 'planeaciones':
+    case 'sugerencias':
       return (
         <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -197,7 +198,7 @@ function ResumenAdmin({ onIrA }) {
 
       const actividad = [];
       (tarRes.data || []).forEach((t) => {
-        actividad.push(`Práctica registrada: ${t.titulo}`);
+        actividad.push(`Planeación registrada: ${t.titulo}`);
       });
       if (listaGrupos[0]) {
         actividad.push(`Grupo activo: ${listaGrupos[0].nombre} (${listaGrupos[0].curso})`);
@@ -261,88 +262,56 @@ function ResumenAdmin({ onIrA }) {
   ];
 
   return (
-    <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
-            <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
-            Perfil Administración · Cobot Academy 360
-          </span>
-          <span className="rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1 text-xs font-semibold text-[#0F172A]">
-            Gestión activa
-          </span>
-        </div>
-
-        <h2 style={{ color: '#0F172A' }} className="mt-3 text-2xl font-black tracking-tight text-[#0F172A]">
-          Dashboard · Cobot Academy
-        </h2>
-        <p className="mt-1 text-sm font-medium text-[#334155]">
-          Resumen general de alumnos, profesores, grupos, cursos, reportes pendientes y actividad relevante.
+    <div className="space-y-6 text-[#0F172A]">
+      <div>
+        <h2 className="text-xl font-semibold">Resumen general</h2>
+        <p className="mt-1 text-sm text-[#64748B]">
+          Alumnos, profesores, grupos, cursos y reportes pendientes.
         </p>
+      </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tarjetas.map((item) => (
-            <div
-              key={item.titulo}
-              className="group flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-gradient-to-b from-[#F8FAFC] to-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#0057FF]/40 hover:shadow-md hover:shadow-[#0057FF]/10"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#334155]">
-                    {item.titulo}
-                  </p>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${item.badgeBg}`}>
-                    Cobot
-                  </span>
-                </div>
-                <p
-                  style={{ color: '#0057FF' }}
-                  className="mt-3 text-3xl font-black text-[#0057FF]"
-                >
-                  {cargando ? '...' : item.total}
-                </p>
-                <p className="mt-1 text-sm text-[#334155]">{item.desc}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onIrA(item.destino)}
-                className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0041C4]"
-              >
-                <span>{item.btn}</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          ))}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {tarjetas.map((item) => (
+          <button
+            key={item.titulo}
+            type="button"
+            onClick={() => onIrA(item.destino)}
+            className="rounded-xl border border-[#E5E9F2] bg-white p-4 text-left transition hover:border-[#0057FF]/50"
+          >
+            <p className="text-xs font-medium text-[#64748B]">{item.titulo}</p>
+            <p className="mt-1 text-3xl font-bold text-[#0F172A]">
+              {cargando ? '…' : item.total}
+            </p>
+          </button>
+        ))}
+      </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#BAE6FD] bg-gradient-to-b from-[#F0F9FF] to-white p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0057FF]/10">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#0369A1]">
-                Actividad relevante
-              </p>
-              {cargando ? (
-                <p className="mt-2 text-sm text-[#475569]">Cargando...</p>
-              ) : conteos.actividadReciente.length === 0 ? (
-                <p className="mt-2 text-sm text-[#334155]">Sin actividad reciente registrada.</p>
-              ) : (
-                <ul className="mt-2.5 space-y-2 text-xs font-medium text-[#0F172A]">
-                  {conteos.actividadReciente.map((act, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0057FF]" />
-                      <span>{act}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => onIrA('reportes')}
-              className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-[#0057FF]/30 bg-white px-4 py-2 text-xs font-bold text-[#0057FF] transition hover:bg-[#E0F2FE]"
-            >
-              <span>Ver seguimiento</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
+      <div className="rounded-xl border border-[#E5E9F2] bg-white">
+        <div className="flex items-center justify-between border-b border-[#E5E9F2] px-5 py-3">
+          <h3 className="text-sm font-semibold">Actividad reciente</h3>
+          <button
+            type="button"
+            onClick={() => onIrA('reportes')}
+            className="text-xs font-medium text-[#0057FF] hover:underline"
+          >
+            Ver reportes →
+          </button>
+        </div>
+        <div className="px-5 py-3">
+          {cargando ? (
+            <p className="text-sm text-[#64748B]">Cargando...</p>
+          ) : conteos.actividadReciente.length === 0 ? (
+            <p className="text-sm text-[#64748B]">Sin actividad reciente registrada.</p>
+          ) : (
+            <ul className="divide-y divide-[#F1F5F9] text-sm">
+              {conteos.actividadReciente.map((act, i) => (
+                <li key={i} className="flex items-center gap-2 py-2">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0057FF]" />
+                  <span>{act}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>
@@ -376,7 +345,7 @@ const SECCIONES_ALUMNO = [
   'expediente-alumno',
   'ranking',
   'materiales',
-  'clases-muestra',
+  'sugerencias',
 ];
 
 export default function App() {
@@ -385,10 +354,15 @@ export default function App() {
     typeof window !== 'undefined' &&
     window.location.search.includes('reserva-clase-muestra=1')
   );
-  const [rolSeleccionado, setRolSeleccionado] = useState('Administración');
-  const [correo, setCorreo] = useState('admin@cobotacademy.mx');
+  const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
+  const [verPassword, setVerPassword] = useState(false);
   const [errorLogin, setErrorLogin] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [cargandoSesion, setCargandoSesion] = useState(true);
+  const [intentosFallidos, setIntentosFallidos] = useState(0);
+  const [bloqueadoHasta, setBloqueadoHasta] = useState(0);
+  const usuarioActual = useRef(null);
   const [menuId, setMenuId] = useState('dashboard');
 
   const menusPorRol = {
@@ -400,7 +374,7 @@ export default function App() {
       { id: 'modulos', label: 'Módulos' },
       { id: 'grupos', label: 'Grupos' },
       { id: 'horarios', label: 'Horarios' },
-      { id: 'tareas', label: 'Tareas' },
+      { id: 'planeaciones', label: 'Planeaciones' },
       { id: 'reportes', label: 'Reportes' },
       { id: 'puntos', label: 'Puntos' },
       { id: 'insignias', label: 'Insignias' },
@@ -417,41 +391,118 @@ export default function App() {
       { id: 'asistencia', label: 'Asistencia y avance' },
       { id: 'premios-evaluaciones', label: 'Puntos, insignias y eval.' },
       { id: 'reportes-historial', label: 'Reportes e historial' },
-      { id: 'tareas', label: 'Tareas y prácticas' },
+      { id: 'planeaciones', label: 'Planeaciones' },
     ],
     Alumno: [
       { id: 'expediente-alumno', label: 'Mi Expediente' },
       { id: 'ranking', label: 'Ranking e Insignias' },
       { id: 'pagos', label: 'Pagos' },
       { id: 'materiales', label: 'Materiales' },
-      { id: 'clases-muestra', label: 'Clases muestra' },
+      { id: 'sugerencias', label: 'Sugerencias y quejas' },
     ],
   };
 
-  const cambiarRolLogin = (nuevoRol) => {
-    setRolSeleccionado(nuevoRol);
-    setErrorLogin('');
-    if (nuevoRol === 'Administración') setCorreo('admin@cobotacademy.mx');
-    if (nuevoRol === 'Profesor') setCorreo('docente@cobotacademy.mx');
-    if (nuevoRol === 'Alumno') setCorreo('alumno@cobotacademy.mx');
-  };
+  const MENU_INICIAL = { Administración: 'dashboard', Profesor: 'panel', Alumno: 'expediente-alumno' };
+  const ROLES_DB = { admin: 'Administración', profesor: 'Profesor', alumno: 'Alumno' };
 
-  const iniciarSesion = (e) => {
+  useEffect(() => {
+    let vivo = true;
+
+    const cargarPerfil = async (user) => {
+      if (!user) {
+        usuarioActual.current = null;
+        if (vivo) {
+          setSesion(null);
+          setCargandoSesion(false);
+        }
+        return;
+      }
+      if (usuarioActual.current === user.id) return; // evita recargar al refrescar el token
+      usuarioActual.current = user.id;
+
+      const { data, error } = await supabase
+        .from('perfiles')
+        .select('rol, nombre, activo, alumno_id')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!vivo) return;
+
+      const rol = data ? ROLES_DB[data.rol] : null;
+      if (error || !data || data.activo === false || !rol) {
+        usuarioActual.current = null;
+        await supabase.auth.signOut();
+        setSesion(null);
+        setErrorLogin('Tu cuenta no tiene acceso a la plataforma. Contacta a Administración.');
+      } else {
+        setSesion({ rol, correo: user.email, nombre: data.nombre, alumnoId: data.alumno_id });
+        setMenuId(MENU_INICIAL[rol]);
+        setErrorLogin('');
+      }
+      setCargandoSesion(false);
+    };
+
+    // setTimeout evita bloquear el callback de auth de Supabase
+    const { data: sub } = supabase.auth.onAuthStateChange((_evento, session) => {
+      setTimeout(() => cargarPerfil(session?.user ?? null), 0);
+    });
+
+    return () => {
+      vivo = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const iniciarSesion = async (e) => {
     e.preventDefault();
-    if (!correo.trim()) {
-      setErrorLogin('Ingresa un correo institucional para continuar.');
+    setErrorLogin('');
+
+    if (bloqueadoHasta && Date.now() < bloqueadoHasta) {
+      const seg = Math.ceil((bloqueadoHasta - Date.now()) / 1000);
+      setErrorLogin(`Demasiados intentos. Espera ${seg} segundos e inténtalo de nuevo.`);
+      return;
+    }
+    if (!correo.trim() || !password) {
+      setErrorLogin('Ingresa tu correo y tu contraseña.');
       return;
     }
 
-    setSesion({ rol: rolSeleccionado, correo: correo.trim() });
-    setErrorLogin('');
+    setEnviando(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: correo.trim(),
+      password,
+    });
+    setEnviando(false);
 
-    if (rolSeleccionado === 'Administración') setMenuId('dashboard');
-    if (rolSeleccionado === 'Profesor') setMenuId('panel');
-    if (rolSeleccionado === 'Alumno') setMenuId('expediente-alumno');
+    if (error) {
+      const total = intentosFallidos + 1;
+      setIntentosFallidos(total);
+      if (total >= 5) {
+        setBloqueadoHasta(Date.now() + 30000);
+        setIntentosFallidos(0);
+        setErrorLogin('Demasiados intentos fallidos. Espera 30 segundos.');
+      } else {
+        setErrorLogin('Correo o contraseña incorrectos.');
+      }
+      return;
+    }
+    setIntentosFallidos(0);
+    setPassword('');
   };
 
-  const cerrarSesion = () => {
+  const recuperarPassword = async () => {
+    if (!correo.trim()) {
+      setErrorLogin('Escribe tu correo y vuelve a pulsar "Olvidé mi contraseña".');
+      return;
+    }
+    await supabase.auth.resetPasswordForEmail(correo.trim(), {
+      redirectTo: window.location.origin,
+    });
+    setErrorLogin('Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.');
+  };
+
+  const cerrarSesion = async () => {
+    usuarioActual.current = null;
+    await supabase.auth.signOut();
     setSesion(null);
     setPassword('');
     setErrorLogin('');
@@ -463,135 +514,121 @@ export default function App() {
     );
   }
 
+  if (cargandoSesion) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6FA] text-sm text-[#64748B]">
+        Cargando…
+      </div>
+    );
+  }
+
   if (!sesion) {
     return (
-      <div
-        style={{ color: '#0F172A' }}
-        className="min-h-screen bg-gradient-to-br from-[#E0F2FE] via-[#F8FAFC] to-[#DBEAFE] flex items-center justify-center p-4 text-[#0F172A]"
-      >
-        <div className="w-full max-w-md rounded-3xl border border-[#BAE6FD] bg-white p-8 shadow-xl shadow-[#0057FF]/10 space-y-6">
-          <div className="flex flex-col items-center text-center space-y-2">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#E0F2FE] via-[#F8FAFC] to-[#DBEAFE] p-4 text-[#0F172A]">
+        <div className="w-full max-w-md space-y-6 rounded-2xl border border-[#E5E9F2] bg-white p-8 shadow-xl shadow-[#0057FF]/10">
+          <div className="flex flex-col items-center space-y-2 text-center">
             <LogoCobotAcademy />
-            <span className="mt-2 inline-block rounded-full bg-[#E0F2FE] px-3 py-1 text-[11px] font-bold text-[#0057FF]">
-              Forjando futuros brillantes · LMS
-            </span>
-            <h1
-              style={{ color: '#0F172A' }}
-              className="pt-1 text-2xl font-black tracking-tight text-[#0F172A]"
-            >
-              Plataforma LMS Inteligente
-            </h1>
-            <p className="text-xs font-medium text-[#334155]">
-              Selecciona tu perfil de acceso para continuar
+            <h1 className="pt-3 text-2xl font-bold tracking-tight">Plataforma LMS</h1>
+            <p className="text-sm text-[#64748B]">
+              Inicia sesión con tu cuenta institucional. Si aún no tienes una, solicítala a Administración.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F0F9FF] p-1.5 border border-[#E0F2FE]">
-            {['Administración', 'Profesor', 'Alumno'].map((rol) => {
-              const activo = rolSeleccionado === rol;
-              return (
-                <button
-                  key={rol}
-                  type="button"
-                  onClick={() => cambiarRolLogin(rol)}
-                  className={`rounded-xl py-2 text-xs font-bold transition ${
-                    activo
-                      ? 'bg-[#0057FF] text-white shadow-sm shadow-[#0057FF]/30'
-                      : 'text-[#0F172A] hover:bg-white'
-                  }`}
-                >
-                  {rol}
-                </button>
-              );
-            })}
-          </div>
-
-          <form onSubmit={iniciarSesion} className="space-y-4">
+          <form onSubmit={iniciarSesion} className="space-y-4" autoComplete="on">
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#0057FF]" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <polyline points="3 7 12 13 21 7" />
-                </svg>
-                <span>Correo institucional</span>
+              <label htmlFor="correo" className="mb-1.5 block text-xs font-semibold text-[#0F172A]">
+                Correo institucional
               </label>
               <input
+                id="correo"
                 type="email"
                 required
+                autoComplete="username"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
                 placeholder="usuario@cobotacademy.mx"
-                className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-medium text-[#0F172A] transition focus:border-[#0057FF] focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#0057FF]" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <rect x="5" y="11" width="14" height="10" rx="2" />
-                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                </svg>
-                <span>Contraseña</span>
+              <label htmlFor="password" className="mb-1.5 block text-xs font-semibold text-[#0F172A]">
+                Contraseña
               </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-medium text-[#0F172A] transition focus:border-[#0057FF] focus:bg-white focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={verPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Tu contraseña"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 pr-16 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setVerPassword((v) => !v)}
+                  className="absolute inset-y-0 right-3 text-xs font-semibold text-[#0057FF]"
+                >
+                  {verPassword ? 'Ocultar' : 'Ver'}
+                </button>
+              </div>
             </div>
 
             {errorLogin && (
-              <p className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#991B1B]">
+              <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
                 {errorLogin}
               </p>
             )}
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0057FF] py-2.5 text-sm font-bold text-white shadow-md shadow-[#0057FF]/25 transition hover:bg-[#0041C4]"
+              disabled={enviando}
+              className="flex w-full items-center justify-center rounded-lg bg-[#0057FF] py-2.5 text-sm font-semibold text-white transition hover:bg-[#0041C4] disabled:opacity-60"
             >
-              <span>Entrar como {rolSeleccionado}</span>
-              <span aria-hidden="true">→</span>
+              {enviando ? 'Verificando…' : 'Iniciar sesión'}
             </button>
 
             <button
               type="button"
-              onClick={() => setVistaPublicaReserva(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#0057FF]/30 bg-[#F0F9FF] py-2.5 text-xs font-bold text-[#0057FF] transition hover:bg-[#E0F2FE]"
+              onClick={recuperarPassword}
+              className="block w-full text-center text-xs font-medium text-[#64748B] hover:text-[#0057FF]"
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <rect x="3" y="4" width="18" height="17" rx="2.5" />
-                <line x1="3" y1="9" x2="21" y2="9" />
-                <line x1="12" y1="13" x2="12" y2="17" strokeLinecap="round" />
-                <line x1="10" y1="15" x2="14" y2="15" strokeLinecap="round" />
-              </svg>
-              <span>Reservar clase muestra (Enlace para prospectos)</span>
+              Olvidé mi contraseña
             </button>
+
+            <div className="border-t border-[#E5E9F2] pt-4">
+              <button
+                type="button"
+                onClick={() => setVistaPublicaReserva(true)}
+                className="flex w-full items-center justify-center rounded-lg border border-[#0057FF]/30 bg-[#F0F9FF] py-2.5 text-xs font-semibold text-[#0057FF] transition hover:bg-[#E0F2FE]"
+              >
+                Reservar clase muestra (enlace para prospectos)
+              </button>
+            </div>
           </form>
         </div>
       </div>
     );
   }
 
+
   const opcionesMenu = menusPorRol[sesion.rol] || [];
 
   return (
     <div
       style={{ color: '#0F172A' }}
-      className="min-h-screen bg-gradient-to-br from-[#F0F9FF] via-[#F8FAFC] to-[#E0F2FE]/60 flex flex-col md:flex-row text-[#0F172A]"
+      className="min-h-screen bg-[#F4F6FA] flex flex-col md:flex-row text-[#0F172A]"
     >
-      <aside className="w-full md:w-68 shrink-0 border-b md:border-b-0 md:border-r border-[#BAE6FD] bg-white flex flex-col justify-between shadow-sm">
+      <aside className="w-full shrink-0 border-b border-[#E5E9F2] bg-white flex flex-col justify-between md:sticky md:top-0 md:h-screen md:w-64 md:border-b-0 md:border-r">
         <div className="p-4 space-y-5">
-          <div className="rounded-2xl border border-[#E0F2FE] bg-gradient-to-br from-[#F0F9FF] to-white p-3.5 text-center">
-            <div className="flex justify-center">
-              <LogoCobotAcademy compact />
-            </div>
-            <p className="mt-2.5 inline-block rounded-full bg-[#0057FF] px-3 py-0.5 text-xs font-bold text-white">
+          <div className="border-b border-[#E5E9F2] pb-4">
+            <LogoCobotAcademy compact />
+            <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               {sesion.rol}
             </p>
-            <p className="mt-1.5 truncate text-xs font-medium text-[#334155]">{sesion.correo}</p>
+            <p className="truncate text-xs text-[#64748B]">{sesion.correo}</p>
           </div>
 
           <nav className="space-y-1">
@@ -602,10 +639,10 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setMenuId(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
                     activo
-                      ? 'bg-[#0057FF] text-white shadow-sm shadow-[#0057FF]/25'
-                      : 'text-[#0F172A] hover:bg-[#F0F9FF] hover:text-[#0057FF]'
+                      ? 'bg-[#EAF1FF] text-[#0057FF]'
+                      : 'text-[#475569] hover:bg-[#F4F6FA] hover:text-[#0F172A]'
                   }`}
                 >
                   <IconoMenu id={item.id} activo={activo} />
@@ -632,14 +669,18 @@ export default function App() {
         </div>
       </aside>
 
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-        <div className="mx-auto max-w-6xl">
+      <main className="min-w-0 flex-1">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E5E9F2] bg-white/90 px-6 py-3 backdrop-blur">
+          <span className="text-sm font-semibold text-[#0F172A]">Cobot Academy · {sesion.rol}</span>
+          <span className="text-xs text-[#64748B]">{sesion.correo}</span>
+        </header>
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
           {menuId === 'dashboard' && sesion.rol === 'Administración' && (
             <ResumenAdmin onIrA={setMenuId} />
           )}
           {menuId === 'profesores' && sesion.rol === 'Administración' && <Profesores />}
           {menuId === 'alumnos' && sesion.rol === 'Administración' && <Alumnos />}
-          {menuId === 'tareas' &&
+          {menuId === 'planeaciones' &&
             (sesion.rol === 'Profesor' || sesion.rol === 'Administración') && <Tareas />}
           {menuId === 'pagos' &&
             (sesion.rol === 'Administración' || sesion.rol === 'Alumno') && (

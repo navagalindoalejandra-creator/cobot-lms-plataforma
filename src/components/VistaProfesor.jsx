@@ -371,15 +371,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
   return (
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
-        <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
-          <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
-          Perfil Profesor · Cobot Academy
-        </span>
-        <h2 style={{ color: '#0F172A' }} className="mt-2 text-2xl font-black tracking-tight text-[#0F172A]">
-          {meta.titulo}
-        </h2>
-        <p className="mt-1 text-sm text-[#334155]">{meta.subtitulo}</p>
+      <div>
+        <h2 className="text-xl font-semibold text-[#0F172A]">{meta.titulo}</h2>
+        <p className="mt-1 text-sm text-[#64748B]">{meta.subtitulo}</p>
       </div>
 
       {aviso && (
@@ -391,30 +385,30 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       {seccion === 'panel' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold uppercase text-[#475569]">Alumnos asignados</p>
-              <p className="mt-2 text-3xl font-black text-[#0057FF]">
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
+              <p className="text-xs font-medium text-[#64748B]">Alumnos asignados</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">
                 {cargando ? '...' : alumnos.length}
               </p>
             </div>
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold uppercase text-[#475569]">Clases en {etiquetaMesActual}</p>
-              <p className="mt-2 text-3xl font-black text-[#0057FF]">{totalClasesMes}</p>
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
+              <p className="text-xs font-medium text-[#64748B]">Clases en {etiquetaMesActual}</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">{totalClasesMes}</p>
             </div>
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold uppercase text-[#475569]">Grupos activos</p>
-              <p className="mt-2 text-3xl font-black text-[#0057FF]">
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
+              <p className="text-xs font-medium text-[#64748B]">Grupos activos</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">
                 {Math.max(1, gruposAdmin.length)}
               </p>
             </div>
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold uppercase text-[#475569]">Planeaciones Drive</p>
-              <p className="mt-2 text-3xl font-black text-[#0057FF]">{planeaciones.length}</p>
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
+              <p className="text-xs font-medium text-[#64748B]">Planeaciones Drive</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">{planeaciones.length}</p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm overflow-x-auto">
-            <h3 style={{ color: '#0F172A' }} className="mb-4 text-lg font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 overflow-x-auto">
+            <h3 style={{ color: '#0F172A' }} className="mb-4 text-base font-semibold text-[#0F172A]">
               Seguimiento General de Alumnos
             </h3>
             <table className="w-full text-left text-sm">
@@ -448,10 +442,10 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       {seccion === 'perfil-profesor' && (
         <form
           onSubmit={guardarDatosProfesor}
-          className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+          className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Ficha del Docente
             </h3>
             {profesores.length > 0 && (
@@ -529,10 +523,10 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       {seccion === 'grupos-horarios' && (
         <div className="space-y-6">
           {/* Clases por mes según el mes elegido */}
-          <div className="rounded-2xl border border-[#BAE6FD] bg-white p-6 shadow-sm space-y-4">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+                <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                   Clases por Mes
                 </h3>
                 <p className="text-xs text-[#334155]">
@@ -554,25 +548,25 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                <p className="text-xs font-bold uppercase text-[#475569]">Total clases en el mes</p>
-                <p className="mt-1 text-2xl font-black text-[#0057FF]">{totalClasesMes}</p>
+                <p className="text-xs font-medium text-[#64748B]">Total clases en el mes</p>
+                <p className="mt-1 text-2xl font-bold text-[#0057FF]">{totalClasesMes}</p>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                <p className="text-xs font-bold uppercase text-[#475569]">Registros de asistencia</p>
-                <p className="mt-1 text-2xl font-black text-[#0F172A]">{asistenciasDelMes.length}</p>
+                <p className="text-xs font-medium text-[#64748B]">Registros de asistencia</p>
+                <p className="mt-1 text-2xl font-bold text-[#0F172A]">{asistenciasDelMes.length}</p>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                <p className="text-xs font-bold uppercase text-[#475569]">Clases muestra del mes</p>
-                <p className="mt-1 text-2xl font-black text-[#0F172A]">{clasesMuestraDelMes.length}</p>
+                <p className="text-xs font-medium text-[#64748B]">Clases muestra del mes</p>
+                <p className="mt-1 text-2xl font-bold text-[#0F172A]">{clasesMuestraDelMes.length}</p>
               </div>
             </div>
           </div>
 
           {/* Apartado para subir/enlazar planeaciones con Google Drive */}
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+                <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                   Planeaciones · Enlace a Google Drive
                 </h3>
                 <p className="text-xs text-[#334155]">
@@ -583,7 +577,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                 href="https://drive.google.com"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0041C4]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0041C4]"
               >
                 <span>Abrir Google Drive</span>
                 <span aria-hidden="true">↗</span>
@@ -649,8 +643,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-              <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Mis Grupos Asignados
               </h3>
               {gruposAdmin.length === 0 ? (
@@ -671,8 +665,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-              <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Horarios de Clases
               </h3>
               {horariosAdmin.length === 0 ? (
@@ -695,8 +689,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Clases Muestra en Calendario Docente
             </h3>
             {clasesMuestraAdmin.length === 0 ? (
@@ -728,9 +722,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
         <div className="space-y-6">
           <form
             onSubmit={registrarAsistenciaYAvance}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Registrar Asistencia y Actualizar Avance
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -794,8 +788,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-2">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-2">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Últimos Pases de Lista ({asistencias.length})
             </h3>
             {asistencias.map((as) => (
@@ -817,9 +811,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <form
             onSubmit={otorgarPuntos}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Otorgar Puntos a Alumno
             </h3>
             <select
@@ -857,9 +851,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
           <form
             onSubmit={asignarInsigniaDocente}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Asignar Insignia
             </h3>
             <select
@@ -890,9 +884,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
           <form
             onSubmit={registrarEvaluacion}
-            className="lg:col-span-2 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="lg:col-span-2 rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Registrar Evaluación o Valoración
             </h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -935,8 +929,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
             </button>
           </form>
 
-          <div className="lg:col-span-2 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="lg:col-span-2 rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Ranking por Puntos y Reconocimiento
             </h3>
             <p className="text-xs text-[#334155]">
@@ -963,9 +957,9 @@ export default function VistaProfesor({ seccion = 'panel' }) {
         <div className="space-y-6">
           <form
             onSubmit={crearReporteAlumno}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Elaborar Reporte Académico del Alumno
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -1002,7 +996,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                   value={formReporte.fortalezas}
                   onChange={(e) => setFormReporte({ ...formReporte, fortalezas: e.target.value })}
                   placeholder="Logros y habilidades destacadas"
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F172A]"
+                  className="w-full rounded-xl border border-[#E5E9F2] bg-white p-2.5 text-xs text-[#0F172A]"
                 />
               </div>
               <div>
@@ -1014,7 +1008,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                     setFormReporte({ ...formReporte, areasOportunidad: e.target.value })
                   }
                   placeholder="Aspectos por reforzar"
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F172A]"
+                  className="w-full rounded-xl border border-[#E5E9F2] bg-white p-2.5 text-xs text-[#0F172A]"
                 />
               </div>
               <div>
@@ -1026,7 +1020,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                     setFormReporte({ ...formReporte, recomendaciones: e.target.value })
                   }
                   placeholder="Sugerencias para alumno o tutor"
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F172A]"
+                  className="w-full rounded-xl border border-[#E5E9F2] bg-white p-2.5 text-xs text-[#0F172A]"
                 />
               </div>
             </div>
@@ -1039,8 +1033,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Historial de Reportes Elaborados ({reportes.length})
             </h3>
             {reportes.map((rep) => (

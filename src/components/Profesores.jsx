@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -22,7 +23,7 @@ const guardarPermisosLocal = (mapa) => {
 
 const estadoInicial = {
   nombre: '',
-  correo: '',
+  email: '',
   especialidad: '',
   estado: 'Activo',
   permisos: 'Grupos, tareas y seguimiento',
@@ -41,6 +42,7 @@ export default function Profesores() {
   const cargarProfesores = async () => {
     setCargando(true);
     setMensaje(null);
+
     const { data, error } = await supabase
       .from('profesores')
       .select('*')
@@ -51,6 +53,7 @@ export default function Profesores() {
     } else {
       setProfesores(data || []);
     }
+
     setCargando(false);
   };
 
@@ -76,8 +79,12 @@ export default function Profesores() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.nombre.trim() || !form.correo.trim()) {
-      setMensaje({ tipo: 'error', texto: 'Nombre y correo son obligatorios.' });
+
+    if (!form.nombre.trim() || !form.email.trim()) {
+      setMensaje({
+        tipo: 'error',
+        texto: 'Nombre y correo electrónico son obligatorios.',
+      });
       return;
     }
 
@@ -86,80 +93,118 @@ export default function Profesores() {
 
     const payload = {
       nombre: form.nombre.trim(),
-      correo: form.correo.trim(),
+      email: form.email.trim().toLowerCase(),
       especialidad: form.especialidad.trim() || null,
       estado: form.estado,
     };
 
-    if (editandoId !== null) {
-      const { error } = await supabase
-        .from('profesores')
-        .update(payload)
-        .eq('id', editandoId);
+    try {
+      if (editandoId !== null) {
+        const { error } = await supabase
+          .from('profesores')
+          .update(payload)
+          .eq('id', editandoId);
 
-      if (error) {
-        setMensaje({ tipo: 'error', texto: error.message });
-      } else {
+        if (error) throw error;
+
         asignarPermisoEnMapa(editandoId, form.permisos);
-        setMensaje({ tipo: 'exito', texto: 'Profesor y permisos actualizados.' });
-        limpiarFormulario();
-        await cargarProfesores();
-      }
-    } else {
-      const { data, error } = await supabase
-        .from('profesores')
-        .insert([payload])
-        .select();
 
-      if (error) {
-        setMensaje({ tipo: 'error', texto: error.message });
+        setMensaje({
+          tipo: 'exito',
+          texto: 'Profesor actualizado correctamente.',
+        });
       } else {
-        const nuevoId = data?.[0]?.id;
-        if (nuevoId) asignarPermisoEnMapa(nuevoId, form.permisos);
-        setMensaje({ tipo: 'exito', texto: 'Profesor registrado correctamente.' });
-        limpiarFormulario();
-        await cargarProfesores();
-      }
-    }
+        const { data, error } = await supabase
+          .from('profesores')
+          .insert([payload])
+          .select();
 
-    setGuardando(false);
+        if (error) throw error;
+
+        const nuevoId = data?.[0]?.id;
+
+        if (nuevoId) {
+          asignarPermisoEnMapa(nuevoId, form.permisos);
+        }
+
+        setMensaje({
+          tipo: 'exito',
+          texto: 'Profesor registrado correctamente.',
+        });
+      }
+
+      limpiarFormulario();
+      await cargarProfesores();
+    } catch (error) {
+      setMensaje({
+        tipo: 'error',
+        texto: error.message || 'No fue posible guardar el profesor.',
+      });
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const handleEditar = (prof) => {
     setEditandoId(prof.id);
+
     setForm({
       nombre: prof.nombre || '',
-      correo: prof.correo || '',
+      email: prof.email || '',
       especialidad: prof.especialidad || '',
       estado: prof.estado || 'Activo',
-      permisos: permisosPorId[prof.id] || 'Grupos, tareas y seguimiento',
+      permisos:
+        permisosPorId[prof.id] || 'Grupos, tareas y seguimiento',
     });
+
     setMensaje(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleEliminar = async (prof) => {
-    const confirmar = window.confirm(`¿Eliminar al profesor "${prof.nombre}"?`);
+    const confirmar = window.confirm(
+      `¿Eliminar al profesor "${prof.nombre}"?`
+    );
+
     if (!confirmar) return;
 
     setMensaje(null);
-    const { error } = await supabase.from('profesores').delete().eq('id', prof.id);
+
+    const { error } = await supabase
+      .from('profesores')
+      .delete()
+      .eq('id', prof.id);
 
     if (error) {
       setMensaje({ tipo: 'error', texto: error.message });
     } else {
-      if (editandoId === prof.id) limpiarFormulario();
-      setMensaje({ tipo: 'exito', texto: 'Profesor eliminado correctamente.' });
+      if (editandoId === prof.id) {
+        limpiarFormulario();
+      }
+
+      const actualizado = { ...permisosPorId };
+      delete actualizado[prof.id];
+
+      setPermisosPorId(actualizado);
+      guardarPermisosLocal(actualizado);
+
+      setMensaje({
+        tipo: 'exito',
+        texto: 'Profesor eliminado correctamente.',
+      });
+
       await cargarProfesores();
     }
   };
 
   const filtrados = profesores.filter((p) => {
     const q = busqueda.toLowerCase().trim();
+
     if (!q) return true;
+
     return (
       (p.nombre || '').toLowerCase().includes(q) ||
-      (p.correo || '').toLowerCase().includes(q) ||
+      (p.email || '').toLowerCase().includes(q) ||
       (p.especialidad || '').toLowerCase().includes(q)
     );
   });
@@ -168,13 +213,15 @@ export default function Profesores() {
     <div style={{ color: '#0f172a' }} className="space-y-6 text-[#0f172a]">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm sm:flex-row sm:items-center">
         <div>
-          <h2 style={{ color: '#0f172a' }} className="text-2xl font-bold text-[#0f172a]">
+          <h2 className="text-2xl font-bold text-[#0f172a]">
             Gestión de Docentes · Cobot Academy
           </h2>
+
           <p className="mt-1 text-sm text-[#334155]">
-            Crea y administra cuentas de profesores, estado y permisos operativos.
+            Registra y administra la información académica de los profesores.
           </p>
         </div>
+
         <div className="rounded-xl bg-[#eef2ff] px-4 py-2 text-sm font-semibold text-[#3730a3]">
           Total: {profesores.length}
         </div>
@@ -187,6 +234,7 @@ export default function Profesores() {
               ? 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
               : 'border-[#fecaca] bg-[#fef2f2] text-[#991b1b]'
           }`}
+          role="alert"
         >
           {mensaje.texto}
         </div>
@@ -196,8 +244,8 @@ export default function Profesores() {
         onSubmit={handleSubmit}
         className="space-y-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm"
       >
-        <h3 style={{ color: '#0f172a' }} className="text-lg font-semibold text-[#0f172a]">
-          {editandoId !== null ? 'Editar Profesor y Permisos' : 'Nuevo Profesor'}
+        <h3 className="text-lg font-semibold text-[#0f172a]">
+          {editandoId !== null ? 'Editar Profesor' : 'Nuevo Profesor'}
         </h3>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
@@ -205,6 +253,7 @@ export default function Profesores() {
             <label className="mb-1 block text-sm font-medium text-[#0f172a]">
               Nombre completo *
             </label>
+
             <input
               type="text"
               name="nombre"
@@ -220,12 +269,13 @@ export default function Profesores() {
             <label className="mb-1 block text-sm font-medium text-[#0f172a]">
               Correo electrónico *
             </label>
+
             <input
               type="email"
-              name="correo"
-              value={form.correo}
+              name="email"
+              value={form.email}
               onChange={handleChange}
-              placeholder="docente@cobotacademy.mx"
+              placeholder="docente@cobot.edu.mx"
               className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#0f172a]"
               required
             />
@@ -235,12 +285,13 @@ export default function Profesores() {
             <label className="mb-1 block text-sm font-medium text-[#0f172a]">
               Especialidad / Área
             </label>
+
             <input
               type="text"
               name="especialidad"
               value={form.especialidad}
               onChange={handleChange}
-              placeholder="Robótica ZMROBO / Python / Inglés"
+              placeholder="Robótica / Python / Inglés"
               className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#0f172a]"
             />
           </div>
@@ -249,6 +300,7 @@ export default function Profesores() {
             <label className="mb-1 block text-sm font-medium text-[#0f172a]">
               Estado
             </label>
+
             <select
               name="estado"
               value={form.estado}
@@ -262,17 +314,24 @@ export default function Profesores() {
 
           <div>
             <label className="mb-1 block text-sm font-medium text-[#0f172a]">
-              Permisos
+              Permisos operativos
             </label>
+
             <select
               name="permisos"
               value={form.permisos}
               onChange={handleChange}
               className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#0f172a]"
             >
-              <option value="Grupos, tareas y seguimiento">Grupos, tareas y seguimiento</option>
-              <option value="Reportes y gamificación">Reportes y gamificación</option>
-              <option value="Solo lectura y asistencia">Solo lectura y asistencia</option>
+              <option value="Grupos, tareas y seguimiento">
+                Grupos, tareas y seguimiento
+              </option>
+              <option value="Reportes y gamificación">
+                Reportes y gamificación
+              </option>
+              <option value="Solo lectura y asistencia">
+                Solo lectura y asistencia
+              </option>
             </select>
           </div>
         </div>
@@ -286,8 +345,8 @@ export default function Profesores() {
             {guardando
               ? 'Guardando...'
               : editandoId !== null
-              ? 'Guardar cambios'
-              : 'Registrar profesor'}
+                ? 'Guardar cambios'
+                : 'Registrar profesor'}
           </button>
 
           {editandoId !== null && (
@@ -304,9 +363,10 @@ export default function Profesores() {
 
       <div className="space-y-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h3 style={{ color: '#0f172a' }} className="text-lg font-semibold text-[#0f172a]">
-            Lista de Profesores y Permisos
+          <h3 className="text-lg font-semibold text-[#0f172a]">
+            Lista de Profesores
           </h3>
+
           <input
             type="text"
             value={busqueda}
@@ -317,9 +377,13 @@ export default function Profesores() {
         </div>
 
         {cargando ? (
-          <p className="py-6 text-sm text-[#475569]">Cargando profesores desde Supabase...</p>
+          <p className="py-6 text-sm text-[#475569]">
+            Cargando profesores desde Supabase...
+          </p>
         ) : filtrados.length === 0 ? (
-          <p className="py-6 text-sm text-[#475569]">No hay profesores registrados.</p>
+          <p className="py-6 text-sm text-[#475569]">
+            No hay profesores registrados.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
@@ -328,29 +392,51 @@ export default function Profesores() {
                   <th className="px-3 py-3">Nombre</th>
                   <th className="px-3 py-3">Correo</th>
                   <th className="px-3 py-3">Especialidad</th>
-                  <th className="px-3 py-3">Permisos</th>
+                  <th className="px-3 py-3">Permisos operativos</th>
                   <th className="px-3 py-3">Estado</th>
                   <th className="px-3 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-[#f1f5f9]">
                 {filtrados.map((prof) => (
                   <tr key={prof.id} className="hover:bg-[#f8fafc]">
-                    <td className="px-3 py-3 font-medium text-[#0f172a]">{prof.nombre}</td>
-                    <td className="px-3 py-3 text-[#334155]">{prof.correo}</td>
-                    <td className="px-3 py-3 text-[#334155]">{prof.especialidad || '—'}</td>
+                    <td className="px-3 py-3 font-medium text-[#0f172a]">
+                      {prof.nombre}
+                    </td>
+
+                    <td className="px-3 py-3 text-[#334155]">
+                      {prof.email}
+                    </td>
+
+                    <td className="px-3 py-3 text-[#334155]">
+                      {prof.especialidad || '—'}
+                    </td>
+
                     <td className="px-3 py-3">
                       <select
                         aria-label={`Permisos de ${prof.nombre}`}
-                        value={permisosPorId[prof.id] || 'Grupos, tareas y seguimiento'}
-                        onChange={(e) => asignarPermisoEnMapa(prof.id, e.target.value)}
+                        value={
+                          permisosPorId[prof.id] ||
+                          'Grupos, tareas y seguimiento'
+                        }
+                        onChange={(e) =>
+                          asignarPermisoEnMapa(prof.id, e.target.value)
+                        }
                         className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1 text-xs font-medium text-[#0f172a]"
                       >
-                        <option value="Grupos, tareas y seguimiento">Grupos, tareas y seguimiento</option>
-                        <option value="Reportes y gamificación">Reportes y gamificación</option>
-                        <option value="Solo lectura y asistencia">Solo lectura y asistencia</option>
+                        <option value="Grupos, tareas y seguimiento">
+                          Grupos, tareas y seguimiento
+                        </option>
+                        <option value="Reportes y gamificación">
+                          Reportes y gamificación
+                        </option>
+                        <option value="Solo lectura y asistencia">
+                          Solo lectura y asistencia
+                        </option>
                       </select>
                     </td>
+
                     <td className="px-3 py-3">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -362,6 +448,7 @@ export default function Profesores() {
                         {prof.estado || 'Activo'}
                       </span>
                     </td>
+
                     <td className="px-3 py-3 text-right">
                       <div className="inline-flex gap-2">
                         <button
@@ -371,6 +458,7 @@ export default function Profesores() {
                         >
                           Editar
                         </button>
+
                         <button
                           type="button"
                           onClick={() => handleEliminar(prof)}
