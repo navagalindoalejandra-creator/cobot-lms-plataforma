@@ -196,34 +196,22 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
     recurso: '',
   });
 
-  const [clasesMuestra, setClasesMuestra] = useState(() =>
-    leer(KEYS.clasesMuestra, [
-      {
-        id: 1,
-        alumno: 'Mateo Hernández',
-        edad: 10,
-        tutor: 'Sofía Hernández',
-        telefono: '246 111 2233',
-        correo: 'sofia@ejemplo.com',
-        programa: 'Robótica',
-        fecha: '2026-11-28',
-        hora: 'Sábado · 10:00',
-        profesor: 'Por asignar',
-        estado: 'Confirmada',
-      },
-    ])
-  );
+  const [clasesMuestra, setClasesMuestra] = useState([]);
+  const [slots, setSlots] = useState([]);
+  const [formSlot, setFormSlot] = useState({
+    fecha: '',
+    hora: '09:30 - 10:30',
+    programa: 'Robótica',
+    profesor: 'Por asignar',
+    cupo: 1,
+  });
   const [formClase, setFormClase] = useState({
     alumno: '',
     edad: 9,
     tutor: '',
     telefono: '',
     correo: '',
-    programa: 'Robótica',
-    fecha: '',
-    hora: '10:00',
-    profesor: 'Por asignar',
-    estado: 'Pendiente',
+    horario_id: '',
   });
 
   useEffect(() => {
@@ -293,6 +281,20 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
         setModulos(modulosData || []);
       }
 
+
+      // Horarios de clase muestra y reservas (Supabase)
+      const { data: slotsData } = await supabase
+        .from('clase_muestra_horarios')
+        .select('*')
+        .order('fecha', { ascending: true })
+        .order('hora', { ascending: true });
+      setSlots(slotsData || []);
+
+      const { data: clasesData } = await supabase
+        .from('clases_muestra')
+        .select('*')
+        .order('fecha', { ascending: true });
+      setClasesMuestra(clasesData || []);
 
       if (listaAlum.length > 0) {
         setFormReporte((p) => ({ ...p, alumno: p.alumno || listaAlum[0].nombre }));
@@ -667,20 +669,100 @@ const moverModulo = async (id, direccion) => {
     notificar('Recurso guardado para alumnos.');
   };
 
-  const agregarClaseMuestra = (e) => {
+  const reservasDe = (slotId) =>
+    clasesMuestra.filter((c) => c.horario_id === slotId && c.estado !== 'Cancelada').length;
+
+  const agregarSlot = async (e) => {
     e.preventDefault();
-    if (!formClase.alumno.trim() || !formClase.tutor.trim()) return;
-    const lista = [{ id: Date.now(), ...formClase }, ...clasesMuestra];
-    setClasesMuestra(lista);
-    guardar(KEYS.clasesMuestra, lista);
-    setFormClase({ ...formClase, alumno: '', tutor: '', telefono: '', correo: '', fecha: '' });
+    if (!formSlot.fecha || !formSlot.hora.trim()) return;
+    const { data, error } = await supabase
+      .from('clase_muestra_horarios')
+      .insert([
+        {
+          fecha: formSlot.fecha,
+          hora: formSlot.hora.trim(),
+          programa: formSlot.programa,
+          profesor: formSlot.profesor,
+          cupo: Number(formSlot.cupo) || 1,
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar el horario: ${error.message}`);
+      return;
+    }
+    setSlots((prev) =>
+      [...prev, data].sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))
+    );
+    notificar('Horario de clase muestra publicado en el enlace.');
+  };
+
+  const alternarSlot = async (slot) => {
+    const { error } = await supabase
+      .from('clase_muestra_horarios')
+      .update({ activo: !slot.activo })
+      .eq('id', slot.id);
+    if (error) {
+      notificar(`No se pudo actualizar: ${error.message}`);
+      return;
+    }
+    setSlots((prev) => prev.map((s) => (s.id === slot.id ? { ...s, activo: !slot.activo } : s)));
+  };
+
+  const eliminarSlot = async (slot) => {
+    if (!window.confirm('¿Eliminar este horario? Las reservas ya hechas se conservan.')) return;
+    const { error } = await supabase.from('clase_muestra_horarios').delete().eq('id', slot.id);
+    if (error) {
+      notificar(`No se pudo eliminar: ${error.message}`);
+      return;
+    }
+    setSlots((prev) => prev.filter((s) => s.id !== slot.id));
+    setClasesMuestra((prev) => prev.map((c) => (c.horario_id === slot.id ? { ...c, horario_id: null } : c)));
+  };
+
+  const agregarClaseMuestra = async (e) => {
+    e.preventDefault();
+    const slot = slots.find((s) => String(s.id) === String(formClase.horario_id));
+    if (!slot || !formClase.alumno.trim() || !formClase.tutor.trim()) {
+      notificar('Elige un horario y captura el alumno y el tutor.');
+      return;
+    }
+    const { data, error } = await supabase
+      .from('clases_muestra')
+      .insert([
+        {
+          horario_id: slot.id,
+          alumno: formClase.alumno.trim(),
+          edad: Number(formClase.edad) || null,
+          tutor: formClase.tutor.trim(),
+          telefono: formClase.telefono.trim(),
+          correo: formClase.correo.trim(),
+          programa: slot.programa,
+          fecha: slot.fecha,
+          hora: slot.hora,
+          profesor: slot.profesor,
+          estado: 'Confirmada',
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo registrar la reserva: ${error.message}`);
+      return;
+    }
+    setClasesMuestra((prev) => [...prev, data]);
+    setFormClase({ ...formClase, alumno: '', tutor: '', telefono: '', correo: '' });
     notificar('Reserva de clase muestra registrada.');
   };
 
-  const actualizarCampoClase = (id, campo, valor) => {
-    const lista = clasesMuestra.map((c) => (c.id === id ? { ...c, [campo]: valor } : c));
-    setClasesMuestra(lista);
-    guardar(KEYS.clasesMuestra, lista);
+  const actualizarCampoClase = async (id, campo, valor) => {
+    const { error } = await supabase.from('clases_muestra').update({ [campo]: valor }).eq('id', id);
+    if (error) {
+      notificar(`No se pudo actualizar: ${error.message}`);
+      return;
+    }
+    setClasesMuestra((prev) => prev.map((c) => (c.id === id ? { ...c, [campo]: valor } : c)));
     notificar('Reserva de clase muestra actualizada.');
   };
 
@@ -747,17 +829,13 @@ const moverModulo = async (id, direccion) => {
 
   return (
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 ">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
-            <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
-            {rol} · Cobot Academy
-          </span>
           {seccion === 'clases-muestra' && (
             <button
               type="button"
               onClick={copiarEnlaceClaseMuestra}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0041C4]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0057FF] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0041C4]"
             >
               <span>Copiar enlace para agendar clase muestra</span>
               <span aria-hidden="true">↗</span>
@@ -765,7 +843,7 @@ const moverModulo = async (id, direccion) => {
           )}
         </div>
 
-        <h2 style={{ color: '#0F172A' }} className="mt-2 text-2xl font-black tracking-tight text-[#0F172A]">
+        <h2 style={{ color: '#0F172A' }} className="mt-2 text-xl font-semibold text-[#0F172A]">
           {meta.titulo}
         </h2>
         <p className="mt-1 text-sm text-[#334155]">{meta.subtitulo}</p>
@@ -781,9 +859,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={guardarCurso}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               {editCursoId !== null ? 'Editar Curso' : 'Registrar Rama, Curso y Nivel'}
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -845,7 +923,7 @@ const moverModulo = async (id, direccion) => {
             </div>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm overflow-x-auto">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
@@ -893,9 +971,9 @@ const moverModulo = async (id, direccion) => {
   <div className="space-y-6">
     <form
       onSubmit={agregarModulo}
-      className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+      className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
     >
-      <h3 style={{ color: '#0F172A' }} className="text-lg font-bold">
+      <h3 style={{ color: '#0F172A' }} className="text-base font-semibold">
         Nuevo Módulo de Curso
       </h3>
 
@@ -962,8 +1040,8 @@ const moverModulo = async (id, direccion) => {
       )}
     </form>
 
-    <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-      <h3 style={{ color: '#0F172A' }} className="text-base font-bold">
+    <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+      <h3 style={{ color: '#0F172A' }} className="text-base font-semibold">
         Orden de Módulos Registrados
       </h3>
 
@@ -1021,9 +1099,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={agregarGrupo}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Crear Grupo y Asignar Curso, Profesor y Alumnos
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -1102,7 +1180,7 @@ const moverModulo = async (id, direccion) => {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
             {grupos.map((g) => (
               <div
                 key={g.id}
@@ -1128,9 +1206,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={agregarHorario}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Configurar Horario por Día y Profesor Asignado
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
@@ -1209,7 +1287,7 @@ const moverModulo = async (id, direccion) => {
             </div>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm overflow-x-auto">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
@@ -1238,9 +1316,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={agregarReporte}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Registrar Reporte de Alumno
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -1306,9 +1384,9 @@ const moverModulo = async (id, direccion) => {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Reportes de Alumnos ({reportesFiltrados.length})
               </h3>
               <div className="flex gap-2">
@@ -1370,9 +1448,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={agregarRegla}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Nueva Regla y Valor de Puntos
             </h3>
             <p className="text-xs text-[#334155]">
@@ -1409,8 +1487,8 @@ const moverModulo = async (id, direccion) => {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-2">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-2">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Reglas de Puntos Configuradas
             </h3>
             {reglasPuntos.map((r) => (
@@ -1430,9 +1508,9 @@ const moverModulo = async (id, direccion) => {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <form
             onSubmit={guardarInsigniaCatalogo}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               {editInsigniaId !== null ? 'Editar Insignia del Catálogo' : 'Catálogo de Insignias y Criterios'}
             </h3>
             <p className="text-xs text-[#334155]">
@@ -1478,8 +1556,8 @@ const moverModulo = async (id, direccion) => {
           </form>
 
           <div className="space-y-6">
-            <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+            <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Insignias Registradas
               </h3>
               {catalogoInsignias.map((item) => (
@@ -1511,9 +1589,9 @@ const moverModulo = async (id, direccion) => {
 
             <form
               onSubmit={otorgarInsigniaAlumno}
-              className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3"
+              className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3"
             >
-              <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Otorgar Insignia a Alumno
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1549,9 +1627,9 @@ const moverModulo = async (id, direccion) => {
 
       {seccion === 'ranking' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
                 Clasificación por Grupo / Curso / Periodo
               </h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -1593,8 +1671,8 @@ const moverModulo = async (id, direccion) => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Reconocimiento (Premio Anual / Mayor Puntuación)
             </h3>
             <p className="text-xs text-[#334155]">{reconocimiento.criterio}</p>
@@ -1624,9 +1702,9 @@ const moverModulo = async (id, direccion) => {
         <div className="space-y-6">
           <form
             onSubmit={agregarMaterial}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Nuevo Recurso o Material para Alumnos
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -1673,14 +1751,14 @@ const moverModulo = async (id, direccion) => {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-2">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-2">
             {materiales.map((m) => (
               <div
                 key={m.id}
                 className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-sm"
               >
                 <p className="font-bold text-[#0F172A]">
-                  {m.nombre}· <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
+                  {m.titulo} · <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
                 </p>
                 <p className="text-xs text-[#475569]">Curso: {m.curso} · {m.recurso || 'Sin enlace'}</p>
               </div>
@@ -1692,29 +1770,186 @@ const moverModulo = async (id, direccion) => {
       {seccion === 'clases-muestra' && (
         <div className="space-y-6">
           <form
-            onSubmit={agregarClaseMuestra}
-            className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+            onSubmit={agregarSlot}
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
           >
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
-              Registrar / Gestionar Reserva de Clase Muestra
+            <div>
+              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
+                Horarios disponibles para clase muestra
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                Los prospectos solo verán estos horarios en el enlace público, hasta que se llene el cupo.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-6">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Fecha *</label>
+                <input
+                  type="date"
+                  required
+                  value={formSlot.fecha}
+                  onChange={(e) => setFormSlot({ ...formSlot, fecha: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Horario *</label>
+                <input
+                  type="text"
+                  required
+                  value={formSlot.hora}
+                  onChange={(e) => setFormSlot({ ...formSlot, hora: e.target.value })}
+                  placeholder="09:30 - 10:30"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Programa</label>
+                <select
+                  value={formSlot.programa}
+                  onChange={(e) => setFormSlot({ ...formSlot, programa: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="Robótica">Robótica</option>
+                  <option value="Programación">Programación</option>
+                  <option value="Idiomas">Idiomas</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Profesor</label>
+                <select
+                  value={formSlot.profesor}
+                  onChange={(e) => setFormSlot({ ...formSlot, profesor: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="Por asignar">Por asignar</option>
+                  {profesores.map((p) => (
+                    <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Cupo</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={formSlot.cupo}
+                  onChange={(e) => setFormSlot({ ...formSlot, cupo: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex flex-col justify-end">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#0057FF] px-4 py-2 text-sm font-bold text-white hover:bg-[#0041C4]"
+                >
+                  Publicar horario
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
+                  <th className="px-3 py-2">Fecha</th>
+                  <th className="px-3 py-2">Horario</th>
+                  <th className="px-3 py-2">Programa</th>
+                  <th className="px-3 py-2">Profesor</th>
+                  <th className="px-3 py-2">Reservas</th>
+                  <th className="px-3 py-2">Estado</th>
+                  <th className="px-3 py-2 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {slots.length === 0 && (
+                  <tr>
+                    <td colSpan="7" className="px-3 py-4 text-sm text-[#64748B]">
+                      Aún no hay horarios publicados.
+                    </td>
+                  </tr>
+                )}
+                {slots.map((sl) => (
+                  <tr key={sl.id}>
+                    <td className="px-3 py-2.5 font-semibold">{sl.fecha}</td>
+                    <td className="px-3 py-2.5">{sl.hora}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#0057FF]">{sl.programa}</td>
+                    <td className="px-3 py-2.5 text-[#334155]">{sl.profesor}</td>
+                    <td className="px-3 py-2.5">
+                      {reservasDe(sl.id)} / {sl.cupo}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          sl.activo ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#475569]'
+                        }`}
+                      >
+                        {sl.activo ? 'Visible' : 'Pausado'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => alternarSlot(sl)}
+                        className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold"
+                      >
+                        {sl.activo ? 'Pausar' : 'Activar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => eliminarSlot(sl)}
+                        className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#991B1B]"
+                      >
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <form
+            onSubmit={agregarClaseMuestra}
+            className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
+          >
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
+              Registrar una reserva manualmente
             </h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <select
+                required
+                value={formClase.horario_id}
+                onChange={(e) => setFormClase({ ...formClase, horario_id: e.target.value })}
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Selecciona fecha y horario *</option>
+                {slots
+                  .filter((sl) => sl.activo)
+                  .map((sl) => (
+                    <option key={sl.id} value={sl.id}>
+                      {sl.fecha} · {sl.hora} · {sl.programa}
+                    </option>
+                  ))}
+              </select>
               <input
                 type="text"
                 required
                 value={formClase.alumno}
                 onChange={(e) => setFormClase({ ...formClase, alumno: e.target.value })}
                 placeholder="Nombre del alumno *"
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
               />
               <input
                 type="number"
-                min="4"
+                min="3"
                 max="99"
                 value={formClase.edad}
                 onChange={(e) => setFormClase({ ...formClase, edad: e.target.value })}
                 placeholder="Edad"
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
               />
               <input
                 type="text"
@@ -1722,47 +1957,22 @@ const moverModulo = async (id, direccion) => {
                 value={formClase.tutor}
                 onChange={(e) => setFormClase({ ...formClase, tutor: e.target.value })}
                 placeholder="Nombre del tutor *"
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
               />
               <input
                 type="text"
                 value={formClase.telefono}
                 onChange={(e) => setFormClase({ ...formClase, telefono: e.target.value })}
                 placeholder="Teléfono"
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
               />
               <input
                 type="email"
                 value={formClase.correo}
                 onChange={(e) => setFormClase({ ...formClase, correo: e.target.value })}
                 placeholder="Correo electrónico"
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
+                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
               />
-              <select
-                value={formClase.programa}
-                onChange={(e) => setFormClase({ ...formClase, programa: e.target.value })}
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                <option value="Robótica">Robótica</option>
-                <option value="Programación">Programación</option>
-                <option value="Idiomas">Idiomas</option>
-              </select>
-              <input
-                type="date"
-                value={formClase.fecha}
-                onChange={(e) => setFormClase({ ...formClase, fecha: e.target.value })}
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              />
-              <select
-                value={formClase.profesor}
-                onChange={(e) => setFormClase({ ...formClase, profesor: e.target.value })}
-                className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                <option value="Por asignar">Profesor: Por asignar</option>
-                {profesores.map((p) => (
-                  <option key={p.id} value={p.nombre}>{p.nombre}</option>
-                ))}
-              </select>
             </div>
             <button
               type="submit"
@@ -1772,7 +1982,13 @@ const moverModulo = async (id, direccion) => {
             </button>
           </form>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
+              Reservas recibidas ({clasesMuestra.length})
+            </h3>
+            {clasesMuestra.length === 0 && (
+              <p className="text-sm text-[#64748B]">Todavía no hay reservas.</p>
+            )}
             {clasesMuestra.map((c) => (
               <div
                 key={c.id}
@@ -1796,7 +2012,7 @@ const moverModulo = async (id, direccion) => {
                   <select
                     value={c.profesor || 'Por asignar'}
                     onChange={(e) => actualizarCampoClase(c.id, 'profesor', e.target.value)}
-                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold"
                   >
                     <option value="Por asignar">Profesor: Por asignar</option>
                     {profesores.map((p) => (
@@ -1807,7 +2023,7 @@ const moverModulo = async (id, direccion) => {
                   <select
                     value={c.estado || 'Pendiente'}
                     onChange={(e) => actualizarCampoClase(c.id, 'estado', e.target.value)}
-                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold"
                   >
                     {ESTADOS_CLASE_MUESTRA.map((est) => (
                       <option key={est} value={est}>{est}</option>
@@ -1822,8 +2038,8 @@ const moverModulo = async (id, direccion) => {
 
       {seccion === 'calendario' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4">
-            <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Clases Muestra Programadas
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1846,8 +2062,8 @@ const moverModulo = async (id, direccion) => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
               Horarios Registrados
             </h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

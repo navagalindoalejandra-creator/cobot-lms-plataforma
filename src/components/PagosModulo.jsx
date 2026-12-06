@@ -22,7 +22,7 @@ const guardarLista = (key, val) => {
   }
 };
 
-export default function PagosModulo({ rol = 'Administración' }) {
+export default function PagosModulo({ rol = 'Administración', alumnoId = null }) {
   const [alumnos, setAlumnos] = useState([]);
   const [pagos, setPagos] = useState(() =>
     leerLista(PAGOS_KEY, [
@@ -53,10 +53,12 @@ export default function PagosModulo({ rol = 'Administración' }) {
 
   useEffect(() => {
     const cargarAlumnos = async () => {
-      const { data } = await supabase
+      let consulta = supabase
         .from('alumnos')
         .select('id, nombre, grupo')
         .order('nombre', { ascending: true });
+      if (rol === 'Alumno') consulta = consulta.eq('id', alumnoId ?? -1);
+      const { data } = await consulta;
       const lista = data || [];
       setAlumnos(lista);
       if (lista.length > 0) {
@@ -103,42 +105,44 @@ export default function PagosModulo({ rol = 'Administración' }) {
     notificar(`Estado del pago actualizado a "${nuevoEstado}".`);
   };
 
-  const totalPagado = pagos
+  const miNombre = rol === 'Alumno' ? (alumnos[0]?.nombre || '') : null;
+  const pagosVisibles =
+    rol === 'Alumno'
+      ? pagos.filter((p) => (p.alumno || '').toLowerCase() === miNombre.toLowerCase())
+      : pagos;
+
+  const totalPagado = pagosVisibles
     .filter((p) => p.estado === 'Pagado')
     .reduce((acc, p) => acc + (Number(p.monto) || 0), 0);
 
   return (
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 ">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
-            <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
-            {rol} · Cobot Academy
-          </span>
-          <span className="rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1 text-xs font-bold text-[#0057FF]">
+          <span className="rounded-full border border-[#E5E9F2] bg-[#F0F9FF] px-3 py-1 text-xs font-bold text-[#0057FF]">
             Total validado: ${totalPagado.toLocaleString('es-MX')} MXN
           </span>
         </div>
 
-        <h2 style={{ color: '#0F172A' }} className="mt-3 text-2xl font-black tracking-tight text-[#0F172A]">
+        <h2 style={{ color: '#0F172A' }} className="mt-3 text-xl font-semibold text-[#0F172A]">
           Pagos · Transferencia, Efectivo y Tarjeta
         </h2>
         <p className="mt-1 text-sm font-medium text-[#334155]">
           {rol === 'Administración'
             ? 'Registra, consulta y valida pagos realizados por transferencia, efectivo o tarjeta.'
-            : 'Registra o consulta pagos para papás/tutores y alumnos mediante transferencia, efectivo o tarjeta.'}
+            : 'Consulta el historial de pagos, el comprobante o folio y el estado de cada pago (al corriente, pendiente o atrasado).'}
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-3.5 text-xs">
+          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
             <p className="font-extrabold text-[#0057FF]">Transferencia</p>
             <p className="mt-0.5 text-[#334155]">SPEI / Cuenta Cobot Academy · Clave o folio</p>
           </div>
-          <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-3.5 text-xs">
+          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
             <p className="font-extrabold text-[#0057FF]">Efectivo</p>
             <p className="mt-0.5 text-[#334155]">Pago directo en recepción / caja de Cobot</p>
           </div>
-          <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-3.5 text-xs">
+          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
             <p className="font-extrabold text-[#0057FF]">Tarjeta</p>
             <p className="mt-0.5 text-[#334155]">Débito o crédito · Comprobante o autorización</p>
           </div>
@@ -151,11 +155,12 @@ export default function PagosModulo({ rol = 'Administración' }) {
         </div>
       )}
 
+      {rol === 'Administración' && (
       <form
         onSubmit={registrarPago}
-        className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+        className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
       >
-        <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
           Registrar Pago
         </h3>
 
@@ -267,6 +272,7 @@ export default function PagosModulo({ rol = 'Administración' }) {
               >
                 <option value="Pagado">Pagado</option>
                 <option value="Pendiente">Pendiente</option>
+<option value="Atrasado">Atrasado</option>
               </select>
             </div>
           )}
@@ -274,17 +280,18 @@ export default function PagosModulo({ rol = 'Administración' }) {
 
         <button
           type="submit"
-          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0041C4]"
+          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#0041C4]"
         >
           Guardar pago ({formPago.metodo})
         </button>
       </form>
+      )}
 
-      <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-3">
-        <h3 style={{ color: '#0F172A' }} className="text-base font-bold text-[#0F172A]">
-          Historial de Pagos ({pagos.length})
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
+          Historial de Pagos ({pagosVisibles.length})
         </h3>
-        {pagos.map((p) => (
+        {pagosVisibles.map((p) => (
           <div
             key={p.id}
             className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:flex-row sm:items-center"
@@ -310,10 +317,19 @@ export default function PagosModulo({ rol = 'Administración' }) {
               >
                 <option value="Pagado">Pagado</option>
                 <option value="Pendiente">Pendiente</option>
-                <option value="Reportado por tutor">Reportado por tutor</option>
+<option value="Atrasado">Atrasado</option>
+                
               </select>
             ) : (
-              <span className="rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0057FF]">
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  p.estado === 'Pagado'
+                    ? 'bg-[#DCFCE7] text-[#166534]'
+                    : p.estado === 'Atrasado'
+                      ? 'bg-[#FEE2E2] text-[#991B1B]'
+                      : 'bg-[#FEF3C7] text-[#92400E]'
+                }`}
+              >
                 {p.estado}
               </span>
             )}

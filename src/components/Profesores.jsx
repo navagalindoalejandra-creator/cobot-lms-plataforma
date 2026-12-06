@@ -211,9 +211,9 @@ export default function Profesores() {
 
   return (
     <div style={{ color: '#0f172a' }} className="space-y-6 text-[#0f172a]">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#E5E9F2] bg-white p-6 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-2xl font-bold text-[#0f172a]">
+          <h2 className="text-xl font-semibold text-[#0f172a]">
             Gestión de Docentes · Cobot Academy
           </h2>
 
@@ -222,7 +222,7 @@ export default function Profesores() {
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#eef2ff] px-4 py-2 text-sm font-semibold text-[#3730a3]">
+        <div className="rounded-xl bg-[#EAF1FF] px-4 py-2 text-sm font-semibold text-[#0041C4]">
           Total: {profesores.length}
         </div>
       </div>
@@ -242,9 +242,9 @@ export default function Profesores() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6"
       >
-        <h3 className="text-lg font-semibold text-[#0f172a]">
+        <h3 className="text-base font-semibold text-[#0f172a]">
           {editandoId !== null ? 'Editar Profesor' : 'Nuevo Profesor'}
         </h3>
 
@@ -340,7 +340,7 @@ export default function Profesores() {
           <button
             type="submit"
             disabled={guardando}
-            className="rounded-xl bg-[#4338ca] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#3730a3] disabled:opacity-50"
+            className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0041C4] disabled:opacity-50"
           >
             {guardando
               ? 'Guardando...'
@@ -361,9 +361,9 @@ export default function Profesores() {
         </div>
       </form>
 
-      <div className="space-y-4 rounded-2xl border border-[#cbd5e1] bg-white p-6 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h3 className="text-lg font-semibold text-[#0f172a]">
+          <h3 className="text-base font-semibold text-[#0f172a]">
             Lista de Profesores
           </h3>
 

@@ -151,16 +151,16 @@ export default function Planeaciones() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl bg-white p-6 shadow-sm border border-slate-200 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#E5E9F2] bg-white p-6 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2 className="text-xl font-semibold text-[#0F172A]">
             Planeaciones Docentes · Cobot Academy
           </h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-[#64748B]">
             Registro y revisión de planeaciones de maestros para seguimiento de administración.
           </p>
         </div>
-        <span className="inline-flex w-fit items-center rounded-full bg-indigo-50 px-3.5 py-1.5 text-sm font-semibold text-indigo-700">
+        <span className="inline-flex w-fit items-center rounded-full bg-[#EAF1FF] px-3.5 py-1.5 text-sm font-semibold text-[#0057FF]">
           Total: {planeaciones.length}
         </span>
       </div>
@@ -179,17 +179,17 @@ export default function Planeaciones() {
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 space-y-4"
+        className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-base font-semibold text-[#0F172A]">
             {editandoId ? 'Editar Planeación' : 'Nueva Planeación'}
           </h3>
           {editandoId && (
             <button
               type="button"
               onClick={limpiarFormulario}
-              className="text-sm font-medium text-slate-600 hover:text-slate-900"
+              className="text-sm font-medium text-[#64748B] hover:text-[#0F172A]"
             >
               Cancelar edición
             </button>
@@ -198,7 +198,7 @@ export default function Planeaciones() {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <label className="mb-1 block text-sm font-medium text-slate-800">
+            <label className="mb-1 block text-sm font-medium text-[#0F172A]">
               Título o tema de planeación *
             </label>
             <input
@@ -207,20 +207,20 @@ export default function Planeaciones() {
               value={form.titulo}
               onChange={handleChange}
               placeholder="Ej. Planeación Sem. 3: Sensores ultrasónicos y lógica en ZMROBO"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
               required
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-800">
+            <label className="mb-1 block text-sm font-medium text-[#0F172A]">
               Profesor / Docente
             </label>
             <select
               name="alumno_id"
               value={form.alumno_id}
               onChange={handleChange}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
             >
               <option value="">General / Sin asignar</option>
               {profesores.map((prof) => (
@@ -232,7 +232,7 @@ export default function Planeaciones() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-800">
+            <label className="mb-1 block text-sm font-medium text-[#0F172A]">
               Fecha de clase / sesión
             </label>
             <input
@@ -240,12 +240,12 @@ export default function Planeaciones() {
               name="fecha_entrega"
               value={form.fecha_entrega}
               onChange={handleChange}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
             />
           </div>
 
           <div className="md:col-span-2 lg:col-span-2">
-            <label className="mb-1 block text-sm font-medium text-slate-800">
+            <label className="mb-1 block text-sm font-medium text-[#0F172A]">
               Objetivo, actividades o materiales de planeación
             </label>
             <input
@@ -254,7 +254,7 @@ export default function Planeaciones() {
               value={form.descripcion}
               onChange={handleChange}
               placeholder="Objetivo de la sesión, dinámica, práctica o recursos..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
             />
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function Planeaciones() {
           <button
             type="submit"
             disabled={guardando}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0041C4] disabled:opacity-50"
           >
             {guardando
               ? 'Guardando...'
@@ -275,16 +275,16 @@ export default function Planeaciones() {
           <button
             type="button"
             onClick={limpiarFormulario}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50"
+            className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition hover:bg-[#F8FAFC]"
           >
             Limpiar
           </button>
         </div>
       </form>
 
-      <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 space-y-4">
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-base font-semibold text-[#0F172A]">
             Planeaciones Registradas
           </h3>
           <input
@@ -292,22 +292,22 @@ export default function Planeaciones() {
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar por tema, objetivo o profesor..."
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none sm:w-80"
+            className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] sm:w-80"
           />
         </div>
 
         {loading ? (
-          <p className="py-8 text-center text-sm text-slate-600">
+          <p className="py-8 text-center text-sm text-[#64748B]">
             Cargando planeaciones desde Supabase...
           </p>
         ) : planeacionesFiltradas.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-600">
+          <p className="py-8 text-center text-sm text-[#64748B]">
             No hay planeaciones registradas que coincidan.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-600">
+              <thead className="border-b border-[#E5E9F2] text-xs uppercase text-[#64748B]">
                 <tr>
                   <th className="px-4 py-3">Tema / Planeación</th>
                   <th className="px-4 py-3">Detalle / Objetivo</th>
@@ -316,19 +316,19 @@ export default function Planeaciones() {
                   <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#F1F5F9]">
                 {planeacionesFiltradas.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                  <tr key={item.id} className="hover:bg-[#F8FAFC]">
+                    <td className="px-4 py-3 font-medium text-[#0F172A]">
                       {item.titulo}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-[#334155]">
                       {item.descripcion || '—'}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-[#334155]">
                       {obtenerNombreProfesor(item.alumno_id)}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-[#334155]">
                       {item.fecha_entrega || 'Sin fecha'}
                     </td>
                     <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">

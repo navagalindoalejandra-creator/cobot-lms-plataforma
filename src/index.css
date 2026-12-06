@@ -27,3 +27,26 @@ textarea:focus {
   border-color: #0057ff;
   box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.12);
 }
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+table thead tr {
+  background: #f8fafc;
+}
+
+table thead th {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+table tbody tr:hover {
+  background: #f8fafc;
+}
+
+body {
+  background: #f4f6fa radial-gradient(900px 380px at 100% -8%, rgba(0, 87, 255, 0.07), transparent);
+  background-attachment: fixed;
+}

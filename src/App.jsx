@@ -8,6 +8,7 @@ import VistaAlumno from './components/VistaAlumno';
 import ModulosExtendidos from './components/ModulosExtendidos';
 import ReservaClaseMuestraPublica from './components/ReservaClaseMuestraPublica';
 import PagosModulo from './components/PagosModulo';
+import Sugerencias from './components/Sugerencias';
 
 const leerListaLocal = (key, fallback) => {
   try {
@@ -20,7 +21,7 @@ const leerListaLocal = (key, fallback) => {
   }
 };
 
-function LogoCobotAcademy({ compact = false }) {
+function LogoCobotAcademy({ compact = false, claro = false }) {
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0066FF] to-[#0041C4] shadow-md shadow-[#0057FF]/25">
@@ -36,17 +37,17 @@ function LogoCobotAcademy({ compact = false }) {
       </div>
       <div className="text-left leading-none">
         <div className="flex items-center gap-1">
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-black tracking-tight text-[#0F172A]`}>
+          <span className={`${compact ? 'text-base' : 'text-xl'} font-bold tracking-tight ${claro ? 'text-white' : 'text-[#0F172A]'}`}>
             COB
           </span>
           <span className="inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 border-[#0057FF] bg-[#E0F2FE]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#0057FF]" />
           </span>
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-black tracking-tight text-[#0F172A]`}>
+          <span className={`${compact ? 'text-base' : 'text-xl'} font-bold tracking-tight ${claro ? 'text-white' : 'text-[#0F172A]'}`}>
             T
           </span>
         </div>
-        <span className="mt-1 block text-[10px] font-extrabold tracking-[0.22em] text-[#0057FF]">
+        <span className={`mt-1 block text-[10px] font-extrabold tracking-[0.22em] ${claro ? 'text-[#7DD3FC]' : 'text-[#0057FF]'}`}>
           ACADEMY
         </span>
       </div>
@@ -54,10 +55,11 @@ function LogoCobotAcademy({ compact = false }) {
   );
 }
 
-function IconoMenu({ id, activo }) {
-  const cls = `h-4 w-4 shrink-0 transition-transform duration-150 ${
-    activo ? 'text-[#0057FF]' : 'text-[#94A3B8]'
-  }`;
+function IconoMenu({ id, activo, tono = 'menu' }) {
+  const cls =
+    tono === 'card'
+      ? 'h-5 w-5 shrink-0'
+      : `h-4 w-4 shrink-0 ${activo ? 'text-white' : 'text-[#9DB7F5]'}`;
 
   switch (id) {
     case 'dashboard':
@@ -161,6 +163,58 @@ function IconoMenu({ id, activo }) {
   }
 }
 
+function Donut({ valor, color = '#0057FF', etiqueta }) {
+  const v = Math.max(0, Math.min(100, Number(valor) || 0));
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div
+        className="relative h-28 w-28 rounded-full"
+        style={{ background: `conic-gradient(${color} ${v * 3.6}deg, #E5E9F2 0deg)` }}
+      >
+        <div className="absolute inset-3 flex items-center justify-center rounded-full bg-white">
+          <span className="text-xl font-bold text-[#0F172A]">{v}%</span>
+        </div>
+      </div>
+      <p className="text-xs font-medium text-[#64748B]">{etiqueta}</p>
+    </div>
+  );
+}
+
+function Barras({ datos, color = '#0057FF', sufijo = '' }) {
+  if (!datos.length) return <p className="text-sm text-[#64748B]">Sin datos todavía.</p>;
+  const max = Math.max(1, ...datos.map((d) => d.valor));
+  return (
+    <div className="space-y-3">
+      {datos.map((d) => (
+        <div key={d.etiqueta}>
+          <div className="mb-1 flex justify-between gap-2 text-xs">
+            <span className="truncate font-medium text-[#334155]">{d.etiqueta}</span>
+            <span className="shrink-0 font-semibold text-[#0F172A]">
+              {d.valor}
+              {sufijo}
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-[#E5E9F2]">
+            <div
+              className="h-2 rounded-full"
+              style={{ width: `${(d.valor / max) * 100}%`, background: color }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Panel({ titulo, children }) {
+  return (
+    <div className="rounded-xl border border-[#E5E9F2] bg-white p-5 shadow-sm">
+      <h3 className="mb-4 text-sm font-semibold text-[#0F172A]">{titulo}</h3>
+      {children}
+    </div>
+  );
+}
+
 function ResumenAdmin({ onIrA }) {
   const [conteos, setConteos] = useState({
     alumnos: 0,
@@ -170,6 +224,7 @@ function ResumenAdmin({ onIrA }) {
     reportesPendientes: 0,
     actividadReciente: [],
   });
+  const [alumnosLista, setAlumnosLista] = useState([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -177,13 +232,19 @@ function ResumenAdmin({ onIrA }) {
       setCargando(true);
       const [profRes, alumRes, tarRes] = await Promise.all([
         supabase.from('profesores').select('id, nombre', { count: 'exact' }),
-        supabase.from('alumnos').select('id, nombre, grupo', { count: 'exact' }),
+        supabase
+          .from('alumnos')
+          .select('id, nombre, grupo, nivel, asistencia, puntos, progreso', { count: 'exact' }),
         supabase
           .from('tareas')
           .select('id, titulo', { count: 'exact' })
           .order('id', { ascending: false })
           .limit(3),
       ]);
+
+      const { count: totalCursos } = await supabase
+        .from('cursos')
+        .select('id', { count: 'exact', head: true });
 
       const listaCursos = leerListaLocal('cobot_lms_cursos_v2', [
         { rama: 'Robótica', nombre: 'Robótica ZMROBO', nivel: 'Básico' },
@@ -204,11 +265,12 @@ function ResumenAdmin({ onIrA }) {
         actividad.push(`Grupo activo: ${listaGrupos[0].nombre} (${listaGrupos[0].curso})`);
       }
 
+      setAlumnosLista(alumRes.data || []);
       setConteos({
         alumnos: alumRes.count ?? 0,
         profesores: profRes.count ?? 0,
         grupos: listaGrupos.length,
-        cursos: listaCursos.length,
+        cursos: totalCursos ?? listaCursos.length,
         reportesPendientes: pendientes,
         actividadReciente: actividad.slice(0, 4),
       });
@@ -219,54 +281,47 @@ function ResumenAdmin({ onIrA }) {
   }, []);
 
   const tarjetas = [
-    {
-      titulo: 'Alumnos',
-      total: conteos.alumnos,
-      desc: 'Cuentas, estados y consulta de expediente.',
-      destino: 'alumnos',
-      btn: 'Ver Alumnos',
-      badgeBg: 'bg-[#E0F2FE] text-[#0369A1]',
-    },
-    {
-      titulo: 'Profesores',
-      total: conteos.profesores,
-      desc: 'Cuentas docentes y permisos.',
-      destino: 'profesores',
-      btn: 'Ver Profesores',
-      badgeBg: 'bg-[#DBEAFE] text-[#0041C4]',
-    },
-    {
-      titulo: 'Grupos',
-      total: conteos.grupos,
-      desc: 'Grupos creados y asignaciones.',
-      destino: 'grupos',
-      btn: 'Ver Grupos',
-      badgeBg: 'bg-[#E0F2FE] text-[#0284C7]',
-    },
-    {
-      titulo: 'Cursos',
-      total: conteos.cursos,
-      desc: 'Ramas, cursos y niveles.',
-      destino: 'cursos',
-      btn: 'Ver Cursos',
-      badgeBg: 'bg-[#DBEAFE] text-[#0057FF]',
-    },
-    {
-      titulo: 'Reportes pendientes',
-      total: conteos.reportesPendientes,
-      desc: 'Reportes por revisar o completar.',
-      destino: 'reportes',
-      btn: 'Ver Reportes',
-      badgeBg: 'bg-[#FEF3C7] text-[#92400E]',
-    },
+    { titulo: 'Alumnos', total: conteos.alumnos, destino: 'alumnos', icono: 'alumnos', chip: 'bg-[#EAF1FF] text-[#0057FF]' },
+    { titulo: 'Profesores', total: conteos.profesores, destino: 'profesores', icono: 'profesores', chip: 'bg-[#E0F7FA] text-[#0284C7]' },
+    { titulo: 'Grupos', total: conteos.grupos, destino: 'grupos', icono: 'grupos', chip: 'bg-[#DCFCE7] text-[#16A34A]' },
+    { titulo: 'Cursos', total: conteos.cursos, destino: 'cursos', icono: 'cursos', chip: 'bg-[#EDE9FE] text-[#7C3AED]' },
+    { titulo: 'Reportes pendientes', total: conteos.reportesPendientes, destino: 'reportes', icono: 'reportes', chip: 'bg-[#FEF3C7] text-[#D97706]' },
   ];
+
+  const porGrupo = Object.entries(
+    alumnosLista.reduce((acc, a) => {
+      const g = a.grupo || 'Sin grupo';
+      acc[g] = (acc[g] || 0) + 1;
+      return acc;
+    }, {})
+  )
+    .map(([etiqueta, valor]) => ({ etiqueta, valor }))
+    .sort((x, y) => y.valor - x.valor)
+    .slice(0, 6);
+
+  const promedio = (campo) =>
+    alumnosLista.length
+      ? Math.round(
+          alumnosLista.reduce((suma, a) => suma + (Number(a[campo]) || 0), 0) / alumnosLista.length
+        )
+      : 0;
+
+  const top = [...alumnosLista]
+    .sort((x, y) => (Number(y.puntos) || 0) - (Number(x.puntos) || 0))
+    .slice(0, 5)
+    .map((a) => ({ etiqueta: a.nombre, valor: Number(a.puntos) || 0 }));
 
   return (
     <div className="space-y-6 text-[#0F172A]">
-      <div>
-        <h2 className="text-xl font-semibold">Resumen general</h2>
-        <p className="mt-1 text-sm text-[#64748B]">
-          Alumnos, profesores, grupos, cursos y reportes pendientes.
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0057FF] via-[#0A47C9] to-[#0A2A6B] p-6 text-white">
+        <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
+        <div className="absolute -bottom-16 right-28 h-40 w-40 rounded-full bg-white/10" />
+        <p className="relative text-xs font-semibold uppercase tracking-wider text-[#BFD4FF]">
+          Panel de administración
+        </p>
+        <h2 className="relative mt-1 text-2xl font-bold">Resumen general de Cobot Academy</h2>
+        <p className="relative mt-1 max-w-xl text-sm text-[#DCE7FF]">
+          Alumnos, profesores, grupos, cursos y reportes pendientes en un solo lugar.
         </p>
       </div>
 
@@ -276,17 +331,35 @@ function ResumenAdmin({ onIrA }) {
             key={item.titulo}
             type="button"
             onClick={() => onIrA(item.destino)}
-            className="rounded-xl border border-[#E5E9F2] bg-white p-4 text-left transition hover:border-[#0057FF]/50"
+            className="flex items-center gap-3 rounded-xl border border-[#E5E9F2] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#0057FF]/40 hover:shadow-md"
           >
-            <p className="text-xs font-medium text-[#64748B]">{item.titulo}</p>
-            <p className="mt-1 text-3xl font-bold text-[#0F172A]">
-              {cargando ? '…' : item.total}
-            </p>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.chip}`}>
+              <IconoMenu id={item.icono} tono="card" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-medium text-[#64748B]">{item.titulo}</span>
+              <span className="block text-2xl font-bold leading-tight">{cargando ? '…' : item.total}</span>
+            </span>
           </button>
         ))}
       </div>
 
-      <div className="rounded-xl border border-[#E5E9F2] bg-white">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Panel titulo="Alumnos por grupo">
+          <Barras datos={porGrupo} />
+        </Panel>
+        <Panel titulo="Asistencia y progreso promedio">
+          <div className="flex items-center justify-around">
+            <Donut valor={promedio('asistencia')} etiqueta="Asistencia" color="#16A34A" />
+            <Donut valor={promedio('progreso')} etiqueta="Progreso" color="#0057FF" />
+          </div>
+        </Panel>
+        <Panel titulo="Top 5 por puntos">
+          <Barras datos={top} color="#D97706" sufijo=" pts" />
+        </Panel>
+      </div>
+
+      <div className="rounded-xl border border-[#E5E9F2] bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-[#E5E9F2] px-5 py-3">
           <h3 className="text-sm font-semibold">Actividad reciente</h3>
           <button
@@ -345,7 +418,6 @@ const SECCIONES_ALUMNO = [
   'expediente-alumno',
   'ranking',
   'materiales',
-  'sugerencias',
 ];
 
 export default function App() {
@@ -380,6 +452,7 @@ export default function App() {
       { id: 'insignias', label: 'Insignias' },
       { id: 'ranking', label: 'Ranking' },
       { id: 'pagos', label: 'Pagos' },
+      { id: 'sugerencias', label: 'Sugerencias' },
       { id: 'materiales', label: 'Materiales' },
       { id: 'clases-muestra', label: 'Clases muestra' },
       { id: 'calendario', label: 'Calendario' },
@@ -615,51 +688,48 @@ export default function App() {
 
 
   const opcionesMenu = menusPorRol[sesion.rol] || [];
+  const itemActual = opcionesMenu.find((i) => i.id === menuId);
+  const iniciales = (sesion.nombre || sesion.correo || 'U').slice(0, 2).toUpperCase();
 
   return (
-    <div
-      style={{ color: '#0F172A' }}
-      className="min-h-screen bg-[#F4F6FA] flex flex-col md:flex-row text-[#0F172A]"
-    >
-      <aside className="w-full shrink-0 border-b border-[#E5E9F2] bg-white flex flex-col justify-between md:sticky md:top-0 md:h-screen md:w-64 md:border-b-0 md:border-r">
-        <div className="p-4 space-y-5">
-          <div className="border-b border-[#E5E9F2] pb-4">
-            <LogoCobotAcademy compact />
-            <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              {sesion.rol}
-            </p>
-            <p className="truncate text-xs text-[#64748B]">{sesion.correo}</p>
-          </div>
-
-          <nav className="space-y-1">
-            {opcionesMenu.map((item) => {
-              const activo = menuId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setMenuId(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                    activo
-                      ? 'bg-[#EAF1FF] text-[#0057FF]'
-                      : 'text-[#475569] hover:bg-[#F4F6FA] hover:text-[#0F172A]'
-                  }`}
-                >
-                  <IconoMenu id={item.id} activo={activo} />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+    <div className="flex min-h-screen flex-col bg-[#F4F6FA] text-[#0F172A] md:flex-row">
+      <aside className="flex w-full shrink-0 flex-col bg-gradient-to-b from-[#0A1B45] to-[#0D2C73] md:sticky md:top-0 md:h-screen md:w-64">
+        <div className="shrink-0 border-b border-white/10 px-5 py-5">
+          <LogoCobotAcademy compact claro />
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
+            {sesion.rol}
+          </p>
+          <p className="truncate text-xs text-[#9DB7F5]">{sesion.correo}</p>
         </div>
 
-        <div className="border-t border-[#E2E8F0] p-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {opcionesMenu.map((item) => {
+            const activo = menuId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setMenuId(item.id)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                  activo
+                    ? 'bg-[#0057FF] text-white shadow-md shadow-black/20'
+                    : 'text-[#C7D6F7] hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <IconoMenu id={item.id} activo={activo} />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="shrink-0 border-t border-white/10 p-4">
           <button
             type="button"
             onClick={cerrarSesion}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#0057FF] hover:bg-[#F0F9FF] hover:text-[#0057FF]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
           >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#0057FF]" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#7DD3FC]" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
@@ -671,9 +741,18 @@ export default function App() {
 
       <main className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E5E9F2] bg-white/90 px-6 py-3 backdrop-blur">
-          <span className="text-sm font-semibold text-[#0F172A]">Cobot Academy · {sesion.rol}</span>
-          <span className="text-xs text-[#64748B]">{sesion.correo}</span>
+          <div>
+            <h1 className="text-base font-semibold leading-tight">{itemActual?.label || ''}</h1>
+            <p className="text-xs text-[#64748B]">Cobot Academy · Plataforma LMS</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-[#64748B] sm:block">{sesion.correo}</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0057FF] text-xs font-bold text-white">
+              {iniciales}
+            </span>
+          </div>
         </header>
+
         <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
           {menuId === 'dashboard' && sesion.rol === 'Administración' && (
             <ResumenAdmin onIrA={setMenuId} />
@@ -682,15 +761,19 @@ export default function App() {
           {menuId === 'alumnos' && sesion.rol === 'Administración' && <Alumnos />}
           {menuId === 'planeaciones' &&
             (sesion.rol === 'Profesor' || sesion.rol === 'Administración') && <Tareas />}
+          {menuId === 'sugerencias' &&
+            (sesion.rol === 'Administración' || sesion.rol === 'Alumno') && (
+              <Sugerencias rol={sesion.rol} alumnoId={sesion.alumnoId} />
+            )}
           {menuId === 'pagos' &&
             (sesion.rol === 'Administración' || sesion.rol === 'Alumno') && (
-              <PagosModulo rol={sesion.rol} />
+              <PagosModulo rol={sesion.rol} alumnoId={sesion.alumnoId} />
             )}
           {sesion.rol === 'Profesor' && SECCIONES_PROFESOR.includes(menuId) && (
             <VistaProfesor seccion={menuId} />
           )}
           {sesion.rol === 'Alumno' && SECCIONES_ALUMNO.includes(menuId) && (
-            <VistaAlumno seccion={menuId} />
+            <VistaAlumno seccion={menuId} alumnoId={sesion.alumnoId} correo={sesion.correo} />
           )}
           {sesion.rol === 'Administración' && SECCIONES_MODULOS.includes(menuId) && (
             <ModulosExtendidos seccion={menuId} rol={sesion.rol} />

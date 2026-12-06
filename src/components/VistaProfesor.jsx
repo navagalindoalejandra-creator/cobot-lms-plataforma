@@ -47,6 +47,21 @@ const guardar = (key, val) => {
   }
 };
 
+function Barra({ valor, color = '#0057FF' }) {
+  const v = Math.max(0, Math.min(100, Number(valor) || 0));
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-2 w-20 rounded-full bg-[#E5E9F2]">
+        <div className="h-2 rounded-full" style={{ width: `${v}%`, background: color }} />
+      </div>
+      <span className="text-xs font-semibold text-[#334155]">{v}%</span>
+    </div>
+  );
+}
+
+const iniciales = (nombre = '') =>
+  nombre.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'AL';
+
 export default function VistaProfesor({ seccion = 'panel' }) {
   const [alumnos, setAlumnos] = useState([]);
   const [profesores, setProfesores] = useState([]);
@@ -121,7 +136,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
   const gruposAdmin = leer(STORAGE.grupos, []);
   const horariosAdmin = leer(STORAGE.horarios, []);
-  const clasesMuestraAdmin = leer(STORAGE.clasesMuestra, []);
+  const [clasesMuestraAdmin, setClasesMuestraAdmin] = useState([]);
   const reconocimientoAdmin = leer(STORAGE.reconocimiento, {
     titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
     criterio: 'Otorgado al alumno con mayor puntuación acumulada según las reglas de Cobot.',
@@ -156,6 +171,12 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       const listaProf = profData || [];
       setAlumnos(listaAlum);
       setProfesores(listaProf);
+
+      const { data: cmData } = await supabase
+        .from('clases_muestra')
+        .select('*')
+        .order('fecha', { ascending: true });
+      setClasesMuestraAdmin(cmData || []);
 
       if (listaAlum.length > 0) {
         const primero = listaAlum[0];
@@ -385,23 +406,23 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       {seccion === 'panel' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
-              <p className="text-xs font-medium text-[#64748B]">Alumnos asignados</p>
+            <div className="rounded-xl border border-[#E5E9F2] border-l-4 bg-white p-5 shadow-sm" style={{ borderLeftColor: '#0057FF' }}>
+              <p className="text-xs font-medium text-[#64748B]">Grupos asignados</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">
+                {cargando ? '...' : new Set(alumnos.map((a) => a.grupo).filter(Boolean)).size}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E5E9F2] border-l-4 bg-white p-5 shadow-sm" style={{ borderLeftColor: '#0284C7' }}>
+              <p className="text-xs font-medium text-[#64748B]">Clases en {etiquetaMesActual}</p>
+              <p className="mt-2 text-3xl font-bold text-[#0F172A]">{totalClasesMes}</p>
+            </div>
+            <div className="rounded-xl border border-[#E5E9F2] border-l-4 bg-white p-5 shadow-sm" style={{ borderLeftColor: '#16A34A' }}>
+              <p className="text-xs font-medium text-[#64748B]">Alumnos en mis grupos</p>
               <p className="mt-2 text-3xl font-bold text-[#0F172A]">
                 {cargando ? '...' : alumnos.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
-              <p className="text-xs font-medium text-[#64748B]">Clases en {etiquetaMesActual}</p>
-              <p className="mt-2 text-3xl font-bold text-[#0F172A]">{totalClasesMes}</p>
-            </div>
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
-              <p className="text-xs font-medium text-[#64748B]">Grupos activos</p>
-              <p className="mt-2 text-3xl font-bold text-[#0F172A]">
-                {Math.max(1, gruposAdmin.length)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-5">
+            <div className="rounded-xl border border-[#E5E9F2] border-l-4 bg-white p-5 shadow-sm" style={{ borderLeftColor: '#D97706' }}>
               <p className="text-xs font-medium text-[#64748B]">Planeaciones Drive</p>
               <p className="mt-2 text-3xl font-bold text-[#0F172A]">{planeaciones.length}</p>
             </div>
@@ -424,13 +445,44 @@ export default function VistaProfesor({ seccion = 'panel' }) {
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
                 {alumnos.map((al) => (
-                  <tr key={al.id}>
-                    <td className="px-3 py-2.5 font-semibold text-[#0F172A]">{al.nombre}</td>
-                    <td className="px-3 py-2.5 text-[#334155]">{al.grupo || 'Sin grupo'}</td>
-                    <td className="px-3 py-2.5 text-[#334155]">{al.nivel || 'Básico'}</td>
-                    <td className="px-3 py-2.5 font-semibold text-[#0F172A]">{al.asistencia ?? 0}%</td>
-                    <td className="px-3 py-2.5 font-bold text-[#0057FF]">{al.puntos ?? 0} pts</td>
-                    <td className="px-3 py-2.5 text-[#334155]">{al.progreso ?? 0}%</td>
+                  <tr key={al.id} className="hover:bg-[#F8FAFC]">
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF1FF] text-xs font-bold text-[#0057FF]">
+                          {iniciales(al.nombre)}
+                        </span>
+                        <span className="font-semibold text-[#0F172A]">{al.nombre}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-medium text-[#334155]">
+                        {al.grupo || 'Sin grupo'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          al.nivel === 'Avanzado'
+                            ? 'bg-[#EDE9FE] text-[#6D28D9]'
+                            : al.nivel === 'Intermedio'
+                              ? 'bg-[#E0F7FA] text-[#0369A1]'
+                              : 'bg-[#DCFCE7] text-[#166534]'
+                        }`}
+                      >
+                        {al.nivel || 'Básico'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <Barra valor={al.asistencia} color={(al.asistencia ?? 0) >= 80 ? '#16A34A' : '#DC2626'} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">
+                        {al.puntos ?? 0} pts
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <Barra valor={al.progreso} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -553,11 +605,11 @@ export default function VistaProfesor({ seccion = 'panel' }) {
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                 <p className="text-xs font-medium text-[#64748B]">Registros de asistencia</p>
-                <p className="mt-1 text-2xl font-bold text-[#0F172A]">{asistenciasDelMes.length}</p>
+                <p className="mt-1 text-xl font-semibold text-[#0F172A]">{asistenciasDelMes.length}</p>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                 <p className="text-xs font-medium text-[#64748B]">Clases muestra del mes</p>
-                <p className="mt-1 text-2xl font-bold text-[#0F172A]">{clasesMuestraDelMes.length}</p>
+                <p className="mt-1 text-xl font-semibold text-[#0F172A]">{clasesMuestraDelMes.length}</p>
               </div>
             </div>
           </div>

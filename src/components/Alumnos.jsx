@@ -104,12 +104,8 @@ export default function Alumnos() {
 
   return (
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-3xl border border-[#BAE6FD] bg-white p-6 shadow-md shadow-[#0057FF]/5">
-        <span className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-3.5 py-1 text-xs font-extrabold text-[#0057FF]">
-          <span className="h-2 w-2 rounded-full bg-[#0057FF]" />
-          Administración · Cuentas de Alumnos
-        </span>
-        <h2 style={{ color: '#0F172A' }} className="mt-2 text-2xl font-black tracking-tight text-[#0F172A]">
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 ">
+        <h2 style={{ color: '#0F172A' }} className="mt-2 text-xl font-semibold text-[#0F172A]">
           Gestión de Alumnos
         </h2>
         <p className="mt-1 text-sm text-[#334155]">
@@ -131,9 +127,9 @@ export default function Alumnos() {
 
       <form
         onSubmit={crearAlumno}
-        className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm space-y-4"
+        className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
       >
-        <h3 style={{ color: '#0F172A' }} className="text-lg font-bold text-[#0F172A]">
+        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
           Nueva Cuenta de Alumno
         </h3>
 
@@ -232,14 +228,14 @@ export default function Alumnos() {
         <button
           type="submit"
           disabled={enviando}
-          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0041C4] disabled:opacity-50"
+          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#0041C4] disabled:opacity-50"
         >
           {enviando ? 'Guardando...' : 'Registrar alumno'}
         </button>
       </form>
 
-      <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-sm">
-        <h3 style={{ color: '#0F172A' }} className="mb-4 text-lg font-bold text-[#0F172A]">
+      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6">
+        <h3 style={{ color: '#0F172A' }} className="mb-4 text-base font-semibold text-[#0F172A]">
           Alumnos Registrados ({alumnos.length})
         </h3>
 
@@ -267,7 +263,7 @@ export default function Alumnos() {
                   <tr key={a.id}>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E0F2FE] text-xs font-black text-[#0057FF]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E0F2FE] text-xs font-bold text-[#0057FF]">
                           {obtenerIniciales(a.nombre)}
                         </span>
                         <span className="font-semibold text-[#0F172A]">{a.nombre}</span>
