@@ -106,7 +106,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     comentario: '',
   });
 
-  const [reportes, setReportes] = useState(() => leer(STORAGE.reportes, []));
+  const [reportes, setReportes] = useState([]);
   const [formReporte, setFormReporte] = useState({
     alumno: '',
     periodo: 'Noviembre 2026',
@@ -134,8 +134,8 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     driveUrl: '',
   });
 
-  const gruposAdmin = leer(STORAGE.grupos, []);
-  const horariosAdmin = leer(STORAGE.horarios, []);
+  const [gruposAdmin, setGruposAdmin] = useState([]);
+  const [horariosAdmin, setHorariosAdmin] = useState([]);
   const [clasesMuestraAdmin, setClasesMuestraAdmin] = useState([]);
   const reconocimientoAdmin = leer(STORAGE.reconocimiento, {
     titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
@@ -177,6 +177,17 @@ export default function VistaProfesor({ seccion = 'panel' }) {
         .select('*')
         .order('fecha', { ascending: true });
       setClasesMuestraAdmin(cmData || []);
+
+      const { data: repData } = await supabase
+        .from('reportes_alumno')
+        .select('*')
+        .order('id', { ascending: false });
+      setReportes(repData || []);
+
+      const { data: gData } = await supabase.from('grupos_clase').select('*').order('id');
+      setGruposAdmin(gData || []);
+      const { data: hData } = await supabase.from('horarios_clase').select('*').order('id');
+      setHorariosAdmin(hData || []);
 
       if (listaAlum.length > 0) {
         const primero = listaAlum[0];
@@ -299,7 +310,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     notificar(`Evaluación registrada para ${formEvaluacion.alumno}.`);
   };
 
-  const crearReporteAlumno = (e) => {
+  const crearReporteAlumno = async (e) => {
     e.preventDefault();
     if (!formReporte.alumno) return;
     const resumenTexto = [
@@ -310,21 +321,29 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       .filter(Boolean)
       .join(' | ');
 
-    const nuevo = {
-      id: Date.now(),
-      alumno: formReporte.alumno,
-      periodo: formReporte.periodo,
-      calificacion: formReporte.calificacion,
-      estado: 'Entregado',
-      fortalezas: formReporte.fortalezas,
-      areasOportunidad: formReporte.areasOportunidad,
-      recomendaciones: formReporte.recomendaciones,
-      observaciones: resumenTexto || 'Reporte registrado por el docente.',
-    };
-
-    const lista = [nuevo, ...reportes];
-    setReportes(lista);
-    guardar(STORAGE.reportes, lista);
+    const alum = alumnos.find((a) => a.nombre === formReporte.alumno);
+    const { data, error } = await supabase
+      .from('reportes_alumno')
+      .insert([
+        {
+          alumno_id: alum ? String(alum.id) : null,
+          alumno: formReporte.alumno,
+          periodo: formReporte.periodo,
+          calificacion: formReporte.calificacion,
+          estado: 'Entregado',
+          fortalezas: formReporte.fortalezas,
+          areasOportunidad: formReporte.areasOportunidad,
+          recomendaciones: formReporte.recomendaciones,
+          observaciones: resumenTexto || 'Reporte registrado por el docente.',
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar el reporte: ${error.message}`);
+      return;
+    }
+    setReportes((prev) => [data, ...prev]);
     setFormReporte({
       ...formReporte,
       fortalezas: '',
@@ -711,7 +730,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                       {g.nombre} · <span className="text-[#0057FF]">{g.curso}</span>
                     </p>
                     <p className="text-xs text-[#334155]">Profesor: {g.profesor || 'Asignado'}</p>
-                    <p className="text-xs text-[#475569]">Alumnos: {g.alumnos || 'Grupo activo'}</p>
+                    <p className="text-xs text-[#475569]">Alumnos: {Array.isArray(g.alumnos) && g.alumnos.length ? g.alumnos.join(', ') : 'Grupo activo'}</p>
                   </div>
                 ))
               )}

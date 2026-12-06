@@ -249,13 +249,15 @@ function ResumenAdmin({ onIrA }) {
       const listaCursos = leerListaLocal('cobot_lms_cursos_v2', [
         { rama: 'Robótica', nombre: 'Robótica ZMROBO', nivel: 'Básico' },
       ]);
-      const listaGrupos = leerListaLocal('cobot_lms_grupos_v2', [
-        { nombre: 'Grupo Sabatino A', curso: 'Robótica ZMROBO' },
-      ]);
-      const listaReportes = leerListaLocal('cobot_lms_reportes_v2', []);
-      const pendientes = listaReportes.filter(
-        (r) => (r.estado || '').toLowerCase() === 'pendiente'
-      ).length;
+      const { data: gruposData } = await supabase
+        .from('grupos_clase')
+        .select('nombre, curso')
+        .order('id', { ascending: false });
+      const listaGrupos = gruposData || [];
+      const { count: pendientes } = await supabase
+        .from('reportes_alumno')
+        .select('id', { count: 'exact', head: true })
+        .eq('estado', 'Pendiente');
 
       const actividad = [];
       (tarRes.data || []).forEach((t) => {
@@ -271,7 +273,7 @@ function ResumenAdmin({ onIrA }) {
         profesores: profRes.count ?? 0,
         grupos: listaGrupos.length,
         cursos: totalCursos ?? listaCursos.length,
-        reportesPendientes: pendientes,
+        reportesPendientes: pendientes ?? 0,
         actividadReciente: actividad.slice(0, 4),
       });
       setCargando(false);

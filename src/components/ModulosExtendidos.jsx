@@ -77,17 +77,7 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
   titulo: '',
 });
 
-  const [grupos, setGrupos] = useState(() =>
-    leer(KEYS.grupos, [
-      {
-        id: 1,
-        nombre: 'Grupo Sabatino A',
-        curso: 'Robótica ZMROBO',
-        profesor: '',
-        alumnos: 'Alejandra Nava Galindo',
-      },
-    ])
-  );
+  const [grupos, setGrupos] = useState([]);
   const [formGrupo, setFormGrupo] = useState({
   nombre: '',
   curso: 'Robótica ZMROBO',
@@ -95,18 +85,7 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
   alumnos: [],
 });
 
-  const [horarios, setHorarios] = useState(() =>
-    leer(KEYS.horarios, [
-      {
-        id: 1,
-        tipo: 'Grupo',
-        referencia: 'Grupo Sabatino A',
-        profesor: 'Por asignar',
-        dias: 'Sábado',
-        franja: '09:00 - 11:30',
-      },
-    ])
-  );
+  const [horarios, setHorarios] = useState([]);
   const [formHorario, setFormHorario] = useState({
     tipo: 'Grupo',
     referencia: '',
@@ -115,18 +94,7 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
     franja: '09:00 - 11:00',
   });
 
-  const [reportes, setReportes] = useState(() =>
-    leer(KEYS.reportes, [
-      {
-        id: 1,
-        alumno: 'Alejandra Nava Galindo',
-        periodo: 'Noviembre 2026',
-        calificacion: '95/100',
-        estado: 'Pendiente',
-        observaciones: 'Pendiente de cierre de módulo.',
-      },
-    ])
-  );
+  const [reportes, setReportes] = useState([]);
   const [filtroReporte, setFiltroReporte] = useState('todos');
   const [formReporte, setFormReporte] = useState({
     alumno: '',
@@ -281,6 +249,26 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
         setModulos(modulosData || []);
       }
 
+
+      // Reportes (Supabase)
+      const { data: repData } = await supabase
+        .from('reportes_alumno')
+        .select('*')
+        .order('id', { ascending: false });
+      setReportes(repData || []);
+
+      // Grupos y horarios (Supabase)
+      const { data: gruposData } = await supabase
+        .from('grupos_clase')
+        .select('*')
+        .order('id', { ascending: false });
+      setGrupos(gruposData || []);
+
+      const { data: horariosData } = await supabase
+        .from('horarios_clase')
+        .select('*')
+        .order('id', { ascending: false });
+      setHorarios(horariosData || []);
 
       // Horarios de clase muestra y reservas (Supabase)
       const { data: slotsData } = await supabase
@@ -529,51 +517,114 @@ const moverModulo = async (id, direccion) => {
 };
 
 
-  const agregarGrupo = (e) => {
-  e.preventDefault();
+  const agregarGrupo = async (e) => {
+    e.preventDefault();
+    if (!formGrupo.nombre.trim()) return;
 
-  if (!formGrupo.nombre.trim()) return;
+    const { data, error } = await supabase
+      .from('grupos_clase')
+      .insert([
+        {
+          nombre: formGrupo.nombre.trim(),
+          curso: formGrupo.curso,
+          profesor: formGrupo.profesor || '',
+          alumnos: Array.isArray(formGrupo.alumnos) ? formGrupo.alumnos : [],
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo crear el grupo: ${error.message}`);
+      return;
+    }
+    setGrupos((prev) => [data, ...prev]);
 
-  const lista = [
-    {
-      id: Date.now(),
-      ...formGrupo,
-      alumnos: Array.isArray(formGrupo.alumnos)
-        ? formGrupo.alumnos
-        : [],
-    },
-    ...grupos,
-  ];
+    // Mantiene el campo "grupo" de cada alumno asignado (expediente: "Grupo asignado")
+    if (data.alumnos.length > 0) {
+      await supabase.from('alumnos').update({ grupo: data.nombre }).in('nombre', data.alumnos);
+      setAlumnos((prev) =>
+        prev.map((a) => (data.alumnos.includes(a.nombre) ? { ...a, grupo: data.nombre } : a))
+      );
+    }
 
-  setGrupos(lista);
-  guardar(KEYS.grupos, lista);
+    setFormGrupo({
+      nombre: '',
+      curso: cursos[0]?.nombre || 'Robótica ZMROBO',
+      profesor: profesores[0]?.nombre || '',
+      alumnos: [],
+    });
+    notificar('Grupo creado y asignaciones guardadas.');
+  };
 
-  setFormGrupo({
-    nombre: '',
-    curso: cursos[0]?.nombre || 'Robótica ZMROBO',
-    profesor: profesores[0]?.nombre || '',
-    alumnos: [],
-  });
+  const eliminarGrupo = async (g) => {
+    if (!window.confirm(`¿Eliminar el grupo "${g.nombre}"?`)) return;
+    const { error } = await supabase.from('grupos_clase').delete().eq('id', g.id);
+    if (error) {
+      notificar(`No se pudo eliminar: ${error.message}`);
+      return;
+    }
+    setGrupos((prev) => prev.filter((x) => x.id !== g.id));
+    notificar('Grupo eliminado.');
+  };
 
-  notificar('Grupo creado y asignaciones guardadas.');
-};
-
-  const agregarHorario = (e) => {
+  const agregarHorario = async (e) => {
     e.preventDefault();
     if (!formHorario.referencia.trim()) return;
-    const lista = [{ id: Date.now(), ...formHorario }, ...horarios];
-    setHorarios(lista);
-    guardar(KEYS.horarios, lista);
+    const { data, error } = await supabase
+      .from('horarios_clase')
+      .insert([
+        {
+          tipo: formHorario.tipo,
+          referencia: formHorario.referencia.trim(),
+          profesor: formHorario.profesor,
+          dias: formHorario.dias,
+          franja: formHorario.franja,
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar el horario: ${error.message}`);
+      return;
+    }
+    setHorarios((prev) => [data, ...prev]);
     setFormHorario({ ...formHorario, franja: '10:00 - 12:00' });
     notificar('Horario por día y profesor asignado guardado.');
   };
 
-  const agregarReporte = (e) => {
+  const eliminarHorario = async (h) => {
+    if (!window.confirm('¿Eliminar este horario?')) return;
+    const { error } = await supabase.from('horarios_clase').delete().eq('id', h.id);
+    if (error) {
+      notificar(`No se pudo eliminar: ${error.message}`);
+      return;
+    }
+    setHorarios((prev) => prev.filter((x) => x.id !== h.id));
+  };
+
+  const agregarReporte = async (e) => {
     e.preventDefault();
     if (!formReporte.alumno.trim()) return;
-    const lista = [{ id: Date.now(), ...formReporte }, ...reportes];
-    setReportes(lista);
-    guardar(KEYS.reportes, lista);
+    const alum = alumnos.find((a) => a.nombre === formReporte.alumno);
+    const { data, error } = await supabase
+      .from('reportes_alumno')
+      .insert([
+        {
+          alumno_id: alum ? String(alum.id) : null,
+          alumno: formReporte.alumno,
+          periodo: formReporte.periodo,
+          calificacion: formReporte.calificacion,
+          estado: formReporte.estado,
+          observaciones: formReporte.observaciones,
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar el reporte: ${error.message}`);
+      return;
+    }
+    setReportes((prev) => [data, ...prev]);
     setFormReporte({
       alumno: alumnos[0]?.nombre || '',
       periodo: '',
@@ -584,10 +635,16 @@ const moverModulo = async (id, direccion) => {
     notificar('Reporte guardado.');
   };
 
-  const cambiarEstadoReporte = (id, nuevoEstado) => {
-    const lista = reportes.map((r) => (r.id === id ? { ...r, estado: nuevoEstado } : r));
-    setReportes(lista);
-    guardar(KEYS.reportes, lista);
+  const cambiarEstadoReporte = async (id, nuevoEstado) => {
+    const { error } = await supabase
+      .from('reportes_alumno')
+      .update({ estado: nuevoEstado })
+      .eq('id', id);
+    if (error) {
+      notificar(`No se pudo actualizar: ${error.message}`);
+      return;
+    }
+    setReportes((prev) => prev.map((r) => (r.id === id ? { ...r, estado: nuevoEstado } : r)));
     notificar(`Reporte marcado como ${nuevoEstado}.`);
   };
 
@@ -1196,6 +1253,13 @@ const moverModulo = async (id, direccion) => {
     ? g.alumnos.join(', ') || 'Sin alumnos asignados'
     : g.alumnos || 'Sin alumnos asignados'}
 </p>
+                <button
+                  type="button"
+                  onClick={() => eliminarGrupo(g)}
+                  className="mt-1 rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#991B1B]"
+                >
+                  Eliminar grupo
+                </button>
               </div>
             ))}
           </div>
@@ -1295,6 +1359,7 @@ const moverModulo = async (id, direccion) => {
                   <th className="px-3 py-2">Día</th>
                   <th className="px-3 py-2">Profesor asignado</th>
                   <th className="px-3 py-2">Franja horaria</th>
+                  <th className="px-3 py-2"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
@@ -1304,6 +1369,15 @@ const moverModulo = async (id, direccion) => {
                     <td className="px-3 py-2.5 font-semibold text-[#0057FF]">{h.dias}</td>
                     <td className="px-3 py-2.5 text-[#334155]">{h.profesor || 'Por asignar'}</td>
                     <td className="px-3 py-2.5 text-[#334155]">{h.franja}</td>
+                    <td className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => eliminarHorario(h)}
+                        className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#991B1B]"
+                      >
+                        Eliminar
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

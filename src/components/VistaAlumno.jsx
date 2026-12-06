@@ -48,7 +48,14 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
     { id: 1, curso: 'Robótica ZMROBO', titulo: 'Módulo 1: Ensamble y motores', orden: 1 },
     { id: 2, curso: 'Robótica ZMROBO', titulo: 'Módulo 2: Sensores y lógica', orden: 2 },
   ]);
-  const reportesGuardados = leerLista('cobot_lms_reportes_v2', []);
+  const [reportesGuardados, setReportesGuardados] = useState([]);
+  useEffect(() => {
+    supabase
+      .from('reportes_alumno')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setReportesGuardados(data || []));
+  }, []);
   const evaluacionesGuardadas = leerLista('cobot_lms_profesor_evaluaciones_v1', []);
   const asistenciasGuardadas = leerLista('cobot_lms_profesor_asistencias_v1', []);
   const insigniasGuardadas = leerLista('cobot_lms_insignias_otorgadas_v2', []);
@@ -62,15 +69,14 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
     },
   ]);
   const clasesMuestraGuardadas = leerLista('cobot_lms_clases_muestra_v2', []);
-  const horariosGuardados = leerLista('cobot_lms_horarios_v2', [
-    {
-      id: 1,
-      tipo: 'Grupo',
-      referencia: 'Grupo Sabatino A',
-      dias: 'Sábados',
-      franja: '09:00 - 11:30',
-    },
-  ]);
+  const [horariosGuardados, setHorariosGuardados] = useState([]);
+  useEffect(() => {
+    supabase
+      .from('horarios_clase')
+      .select('*')
+      .order('id')
+      .then(({ data }) => setHorariosGuardados(data || []));
+  }, []);
   const periodoRanking = leerObjeto('cobot_lms_periodo_ranking_v2', 'Noviembre 2026');
 
   useEffect(() => {
@@ -144,11 +150,8 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
 
   const modulosCompletados = modulosConDetalle.filter((m) => m.estatus === 'Completado');
 
-  const reportesAlumno = alumno
-    ? reportesGuardados.filter(
-        (r) => (r.alumno || '').toLowerCase() === (alumno.nombre || '').toLowerCase()
-      )
-    : [];
+  // La base de datos ya entrega solo los reportes de este alumno
+  const reportesAlumno = alumno ? reportesGuardados : [];
 
   const evaluacionesAlumno = alumno
     ? evaluacionesGuardadas.filter(

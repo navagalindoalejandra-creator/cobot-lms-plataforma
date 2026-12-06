@@ -1,44 +1,9 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-const PAGOS_KEY = 'cobot_lms_pagos_v1';
-
-const leerLista = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const guardarLista = (key, val) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {
-    // Sin acción si localStorage no está disponible
-  }
-};
-
 export default function PagosModulo({ rol = 'Administración', alumnoId = null }) {
   const [alumnos, setAlumnos] = useState([]);
-  const [pagos, setPagos] = useState(() =>
-    leerLista(PAGOS_KEY, [
-      {
-        id: 1,
-        alumno: 'Alejandra Nava Galindo',
-        tutor: 'Tutor registrado',
-        concepto: 'Mensualidad Robótica',
-        monto: 850,
-        metodo: 'Transferencia',
-        referencia: 'TRF-2026-001',
-        fecha: '2026-11-05',
-        estado: 'Pagado',
-      },
-    ])
-  );
+  const [pagos, setPagos] = useState([]);
   const [aviso, setAviso] = useState(null);
   const [formPago, setFormPago] = useState({
     alumno: 'Alejandra Nava Galindo',
@@ -66,6 +31,11 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
       }
     };
     cargarAlumnos();
+    supabase
+      .from('pagos_alumno')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setPagos(data || []));
   }, []);
 
   const notificar = (msg) => {
@@ -73,14 +43,15 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
     setTimeout(() => setAviso(null), 3200);
   };
 
-  const registrarPago = (e) => {
+  const registrarPago = async (e) => {
     e.preventDefault();
     if (!formPago.alumno.trim() || !formPago.monto) return;
 
+    const alum = alumnos.find((a) => a.nombre === formPago.alumno.trim());
     const nuevo = {
-      id: Date.now(),
+      alumno_id: alum ? String(alum.id) : null,
       alumno: formPago.alumno.trim(),
-      tutor: formPago.tutor.trim() || (rol === 'Alumno' ? 'Padre / Tutor' : 'Administración'),
+      tutor: formPago.tutor.trim() || 'Administración',
       concepto: formPago.concepto.trim() || 'Colegiatura',
       monto: Number(formPago.monto) || 0,
       metodo: formPago.metodo,
@@ -88,28 +59,31 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
         formPago.referencia.trim() ||
         (formPago.metodo === 'Efectivo' ? 'CAJA-COBOT' : `REF-${Date.now().toString().slice(-5)}`),
       fecha: formPago.fecha,
-      estado: rol === 'Administración' ? formPago.estado : 'Reportado por tutor',
+      estado: formPago.estado,
     };
 
-    const actualizada = [nuevo, ...pagos];
-    setPagos(actualizada);
-    guardarLista(PAGOS_KEY, actualizada);
+    const { data, error } = await supabase.from('pagos_alumno').insert([nuevo]).select().single();
+    if (error) {
+      notificar(`No se pudo registrar el pago: ${error.message}`);
+      return;
+    }
+    setPagos((prev) => [data, ...prev]);
     setFormPago((prev) => ({ ...prev, monto: '', referencia: '', tutor: '' }));
-    notificar(`Pago por ${nuevo.metodo} registrado.`);
+    notificar(`Pago por ${data.metodo} registrado.`);
   };
 
-  const cambiarEstadoPago = (id, nuevoEstado) => {
-    const actualizada = pagos.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p));
-    setPagos(actualizada);
-    guardarLista(PAGOS_KEY, actualizada);
+  const cambiarEstadoPago = async (id, nuevoEstado) => {
+    const { error } = await supabase.from('pagos_alumno').update({ estado: nuevoEstado }).eq('id', id);
+    if (error) {
+      notificar(`No se pudo actualizar: ${error.message}`);
+      return;
+    }
+    setPagos((prev) => prev.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p)));
     notificar(`Estado del pago actualizado a "${nuevoEstado}".`);
   };
 
-  const miNombre = rol === 'Alumno' ? (alumnos[0]?.nombre || '') : null;
-  const pagosVisibles =
-    rol === 'Alumno'
-      ? pagos.filter((p) => (p.alumno || '').toLowerCase() === miNombre.toLowerCase())
-      : pagos;
+  // Para el alumno, la base de datos ya entrega solo sus pagos
+  const pagosVisibles = pagos;
 
   const totalPagado = pagosVisibles
     .filter((p) => p.estado === 'Pagado')
