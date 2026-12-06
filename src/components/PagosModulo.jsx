@@ -124,7 +124,7 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
       </div>
 
       {aviso && (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534]">
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534] shadow-lg">
           {aviso}
         </div>
       )}

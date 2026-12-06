@@ -56,18 +56,51 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
       .order('id', { ascending: false })
       .then(({ data }) => setReportesGuardados(data || []));
   }, []);
-  const evaluacionesGuardadas = leerLista('cobot_lms_profesor_evaluaciones_v1', []);
-  const asistenciasGuardadas = leerLista('cobot_lms_profesor_asistencias_v1', []);
-  const insigniasGuardadas = leerLista('cobot_lms_insignias_otorgadas_v2', []);
-  const materialesGuardados = leerLista('cobot_lms_materiales_v2', [
-    {
-      id: 1,
-      titulo: 'Guía de sensores básicos',
-      tipo: 'Documento',
-      curso: 'Robótica ZMROBO',
-      recurso: 'https://cobotacademy.mx/guias/sensores',
-    },
-  ]);
+  const [evaluacionesGuardadas, setEvaluacionesGuardadas] = useState([]);
+  const [asistenciasGuardadas, setAsistenciasGuardadas] = useState([]);
+  useEffect(() => {
+    supabase
+      .from('evaluaciones_alumno')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setEvaluacionesGuardadas(data || []));
+    supabase
+      .from('asistencias_alumno')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setAsistenciasGuardadas(data || []));
+  }, []);
+  const [insigniasGuardadas, setInsigniasGuardadas] = useState([]);
+  const [puntosHistorial, setPuntosHistorial] = useState([]);
+  const [periodoRanking, setPeriodoRanking] = useState('Noviembre 2026');
+  useEffect(() => {
+    supabase
+      .from('insignias_otorgadas')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setInsigniasGuardadas(data || []));
+    supabase
+      .from('puntos_historial')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setPuntosHistorial(data || []));
+    supabase
+      .from('config_app')
+      .select('valor')
+      .eq('clave', 'periodo_ranking')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (typeof data?.valor === 'string') setPeriodoRanking(data.valor);
+      });
+  }, []);
+  const [materialesGuardados, setMaterialesGuardados] = useState([]);
+  useEffect(() => {
+    supabase
+      .from('materiales')
+      .select('*')
+      .order('id', { ascending: false })
+      .then(({ data }) => setMaterialesGuardados(data || []));
+  }, []);
   const clasesMuestraGuardadas = leerLista('cobot_lms_clases_muestra_v2', []);
   const [horariosGuardados, setHorariosGuardados] = useState([]);
   useEffect(() => {
@@ -77,7 +110,6 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
       .order('id')
       .then(({ data }) => setHorariosGuardados(data || []));
   }, []);
-  const periodoRanking = leerObjeto('cobot_lms_periodo_ranking_v2', 'Noviembre 2026');
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -153,34 +185,23 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
   // La base de datos ya entrega solo los reportes de este alumno
   const reportesAlumno = alumno ? reportesGuardados : [];
 
-  const evaluacionesAlumno = alumno
-    ? evaluacionesGuardadas.filter(
-        (ev) => (ev.alumno || '').toLowerCase() === (alumno.nombre || '').toLowerCase()
-      )
-    : [];
+  // La base de datos ya entrega solo lo de este alumno
+  const evaluacionesAlumno = alumno ? evaluacionesGuardadas : [];
+  const asistenciasAlumno = alumno ? asistenciasGuardadas : [];
 
-  const asistenciasAlumno = alumno
-    ? asistenciasGuardadas.filter(
-        (as) => (as.alumno || '').toLowerCase() === (alumno.nombre || '').toLowerCase()
-      )
-    : [];
-
-  const insigniasAlumno = alumno
-    ? insigniasGuardadas.filter(
-        (ins) => (ins.alumno || '').toLowerCase() === (alumno.nombre || '').toLowerCase()
-      )
-    : [];
+  // La base de datos ya entrega solo las insignias de este alumno
+  const insigniasAlumno = alumno ? insigniasGuardadas : [];
 
   const detallePuntos = [
+    ...puntosHistorial.map((ph) => ({
+      id: `ph-${ph.id}`,
+      motivo: ph.motivo || 'Puntos de clase',
+      puntos: Number(ph.puntos) || 0,
+    })),
     ...insigniasAlumno.map((ins) => ({
       id: `ins-${ins.id}`,
       motivo: `Insignia: ${ins.insignia}`,
       puntos: Number(ins.puntos) || 0,
-    })),
-    ...evaluacionesAlumno.map((ev) => ({
-      id: `ev-${ev.id}`,
-      motivo: `Evaluación (${ev.rubro}): ${ev.calificacion}`,
-      puntos: Number(ev.calificacion) || 0,
     })),
   ];
 

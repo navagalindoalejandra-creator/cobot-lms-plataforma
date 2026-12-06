@@ -79,7 +79,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     })
   );
 
-  const [asistencias, setAsistencias] = useState(() => leer(STORAGE.asistencias, []));
+  const [asistencias, setAsistencias] = useState([]);
   const [formAsistencia, setFormAsistencia] = useState({
     alumno: '',
     fecha: new Date().toISOString().slice(0, 10),
@@ -98,7 +98,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     insignia: 'Primer Robot',
   });
 
-  const [evaluaciones, setEvaluaciones] = useState(() => leer(STORAGE.evaluaciones, []));
+  const [evaluaciones, setEvaluaciones] = useState([]);
   const [formEvaluacion, setFormEvaluacion] = useState({
     alumno: '',
     rubro: 'Práctica de laboratorio',
@@ -116,17 +116,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     recomendaciones: '',
   });
 
-  const [planeaciones, setPlaneaciones] = useState(() =>
-    leer(STORAGE.planeaciones, [
-      {
-        id: 1,
-        titulo: 'Planeación Robótica ZMROBO · Sensores',
-        mes: '2026-11',
-        grupo: 'Grupo Sabatino A',
-        driveUrl: 'https://drive.google.com',
-      },
-    ])
-  );
+  const [planeaciones, setPlaneaciones] = useState([]);
   const [formPlaneacion, setFormPlaneacion] = useState({
     titulo: '',
     mes: '2026-11',
@@ -137,16 +127,11 @@ export default function VistaProfesor({ seccion = 'panel' }) {
   const [gruposAdmin, setGruposAdmin] = useState([]);
   const [horariosAdmin, setHorariosAdmin] = useState([]);
   const [clasesMuestraAdmin, setClasesMuestraAdmin] = useState([]);
-  const reconocimientoAdmin = leer(STORAGE.reconocimiento, {
+  const [reconocimientoAdmin, setReconocimientoAdmin] = useState({
     titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
     criterio: 'Otorgado al alumno con mayor puntuación acumulada según las reglas de Cobot.',
   });
-  const catalogoInsignias = leer(STORAGE.insigniasCatalogo, [
-    { id: 1, nombre: 'Primer Robot', criterio: 'Armado y prueba inicial correcta', puntos: 30 },
-    { id: 2, nombre: 'Problem Solver', criterio: 'Resolución autónoma de fallas', puntos: 50 },
-    { id: 3, nombre: 'Innovador', criterio: 'Propuesta creativa en reto o práctica', puntos: 40 },
-    { id: 4, nombre: 'Proyecto Destacado', criterio: 'Proyecto sobresaliente del periodo', puntos: 60 },
-  ]);
+  const [catalogoInsignias, setCatalogoInsignias] = useState([]);
 
   const notificar = (texto) => {
     setAviso(texto);
@@ -183,6 +168,33 @@ export default function VistaProfesor({ seccion = 'panel' }) {
         .select('*')
         .order('id', { ascending: false });
       setReportes(repData || []);
+
+      const { data: plData } = await supabase
+        .from('planeaciones')
+        .select('*')
+        .order('id', { ascending: false });
+      setPlaneaciones(plData || []);
+
+      const { data: catData } = await supabase.from('catalogo_insignias').select('*').order('id');
+      setCatalogoInsignias(catData || []);
+      const { data: cfgRec } = await supabase
+        .from('config_app')
+        .select('valor')
+        .eq('clave', 'reconocimiento')
+        .maybeSingle();
+      if (cfgRec?.valor) setReconocimientoAdmin((prev) => ({ ...prev, ...cfgRec.valor }));
+
+      const { data: asData } = await supabase
+        .from('asistencias_alumno')
+        .select('*')
+        .order('id', { ascending: false });
+      setAsistencias(asData || []);
+
+      const { data: evData } = await supabase
+        .from('evaluaciones_alumno')
+        .select('*')
+        .order('id', { ascending: false });
+      setEvaluaciones(evData || []);
 
       const { data: gData } = await supabase.from('grupos_clase').select('*').order('id');
       setGruposAdmin(gData || []);
@@ -229,16 +241,24 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     const objetivo = alumnos.find((a) => a.nombre === formAsistencia.alumno);
     if (!objetivo) return;
 
-    const nuevoRegistro = {
-      id: Date.now(),
-      alumno: objetivo.nombre,
-      fecha: formAsistencia.fecha,
-      estado: formAsistencia.estado,
-      progreso: Number(formAsistencia.progreso) || 0,
-    };
-    const listaAsist = [nuevoRegistro, ...asistencias];
-    setAsistencias(listaAsist);
-    guardar(STORAGE.asistencias, listaAsist);
+    const { data: nuevoRegistro, error: errAsist } = await supabase
+      .from('asistencias_alumno')
+      .insert([
+        {
+          alumno_id: String(objetivo.id),
+          alumno: objetivo.nombre,
+          fecha: formAsistencia.fecha,
+          estado: formAsistencia.estado,
+          progreso: Number(formAsistencia.progreso) || 0,
+        },
+      ])
+      .select()
+      .single();
+    if (errAsist) {
+      notificar(`No se pudo guardar la asistencia: ${errAsist.message}`);
+      return;
+    }
+    setAsistencias((prev) => [nuevoRegistro, ...prev]);
 
     const ajusteAsistencia =
       formAsistencia.estado === 'Asistió'
@@ -263,13 +283,24 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     e.preventDefault();
     const objetivo = alumnos.find((a) => a.nombre === formPuntos.alumno);
     if (!objetivo) return;
+    const pts = Number(formPuntos.puntos) || 0;
 
-    const suma = (Number(objetivo.puntos) || 0) + (Number(formPuntos.puntos) || 0);
+    const { error } = await supabase.from('puntos_historial').insert([
+      {
+        alumno_id: String(objetivo.id),
+        alumno: objetivo.nombre,
+        motivo: formPuntos.motivo,
+        puntos: pts,
+      },
+    ]);
+    if (error) {
+      notificar(`No se pudieron asignar los puntos: ${error.message}`);
+      return;
+    }
+    const suma = (Number(objetivo.puntos) || 0) + pts;
     await supabase.from('alumnos').update({ puntos: suma }).eq('id', objetivo.id);
-    setAlumnos((prev) =>
-      prev.map((a) => (a.id === objetivo.id ? { ...a, puntos: suma } : a))
-    );
-    notificar(`+${formPuntos.puntos} pts asignados a ${objetivo.nombre}.`);
+    setAlumnos((prev) => prev.map((a) => (a.id === objetivo.id ? { ...a, puntos: suma } : a)));
+    notificar(`+${pts} pts asignados a ${objetivo.nombre}.`);
   };
 
   const asignarInsigniaDocente = async (e) => {
@@ -279,33 +310,48 @@ export default function VistaProfesor({ seccion = 'panel' }) {
 
     const itemCat = catalogoInsignias.find((c) => c.nombre === formInsignia.insignia);
     const bono = itemCat?.puntos || 25;
-    const otorgadas = leer(STORAGE.insigniasOtorgadas, []);
-    guardar(STORAGE.insigniasOtorgadas, [
+    const { error } = await supabase.from('insignias_otorgadas').insert([
       {
-        id: Date.now(),
+        alumno_id: String(objetivo.id),
         alumno: objetivo.nombre,
         insignia: formInsignia.insignia,
         criterio: itemCat?.criterio || 'Logro alcanzado en clase',
         puntos: bono,
       },
-      ...otorgadas,
     ]);
+    if (error) {
+      notificar(`No se pudo otorgar la insignia: ${error.message}`);
+      return;
+    }
 
     const suma = (Number(objetivo.puntos) || 0) + bono;
     await supabase.from('alumnos').update({ puntos: suma }).eq('id', objetivo.id);
-    setAlumnos((prev) =>
-      prev.map((a) => (a.id === objetivo.id ? { ...a, puntos: suma } : a))
-    );
+    setAlumnos((prev) => prev.map((a) => (a.id === objetivo.id ? { ...a, puntos: suma } : a)));
     notificar(`Insignia "${formInsignia.insignia}" otorgada a ${objetivo.nombre}.`);
   };
 
-  const registrarEvaluacion = (e) => {
+  const registrarEvaluacion = async (e) => {
     e.preventDefault();
     if (!formEvaluacion.alumno) return;
-    const nueva = { id: Date.now(), ...formEvaluacion };
-    const lista = [nueva, ...evaluaciones];
-    setEvaluaciones(lista);
-    guardar(STORAGE.evaluaciones, lista);
+    const alum = alumnos.find((a) => a.nombre === formEvaluacion.alumno);
+    const { data, error } = await supabase
+      .from('evaluaciones_alumno')
+      .insert([
+        {
+          alumno_id: alum ? String(alum.id) : null,
+          alumno: formEvaluacion.alumno,
+          rubro: formEvaluacion.rubro,
+          calificacion: formEvaluacion.calificacion,
+          comentario: formEvaluacion.comentario,
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar la evaluación: ${error.message}`);
+      return;
+    }
+    setEvaluaciones((prev) => [data, ...prev]);
     setFormEvaluacion({ ...formEvaluacion, comentario: '' });
     notificar(`Evaluación registrada para ${formEvaluacion.alumno}.`);
   };
@@ -353,19 +399,31 @@ export default function VistaProfesor({ seccion = 'panel' }) {
     notificar(`Reporte elaborado para ${formReporte.alumno}.`);
   };
 
-  const agregarPlaneacion = (e) => {
+  const agregarPlaneacion = async (e) => {
     e.preventDefault();
     if (!formPlaneacion.titulo.trim()) return;
-    const nueva = {
-      id: Date.now(),
-      titulo: formPlaneacion.titulo.trim(),
-      mes: formPlaneacion.mes,
-      grupo: formPlaneacion.grupo,
-      driveUrl: formPlaneacion.driveUrl.trim() || 'https://drive.google.com',
-    };
-    const lista = [nueva, ...planeaciones];
-    setPlaneaciones(lista);
-    guardar(STORAGE.planeaciones, lista);
+    if (!/^https?:\/\//i.test(formPlaneacion.driveUrl.trim())) {
+      notificar('Pega el enlace completo de Google Drive (empieza con https://).');
+      return;
+    }
+    const { data, error } = await supabase
+      .from('planeaciones')
+      .insert([
+        {
+          titulo: formPlaneacion.titulo.trim(),
+          mes: formPlaneacion.mes,
+          grupo: formPlaneacion.grupo,
+          drive_url: formPlaneacion.driveUrl.trim(),
+          profesor: perfilDocente.nombre || '',
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar la planeación: ${error.message}`);
+      return;
+    }
+    setPlaneaciones((prev) => [data, ...prev]);
     setFormPlaneacion({ ...formPlaneacion, titulo: '', driveUrl: '' });
     notificar('Planeación guardada con enlace a Google Drive.');
   };
@@ -417,7 +475,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       </div>
 
       {aviso && (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534]">
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534] shadow-lg">
           {aviso}
         </div>
       )}
@@ -701,7 +759,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                     </p>
                   </div>
                   <a
-                    href={pl.driveUrl || 'https://drive.google.com'}
+                    href={pl.drive_url || 'https://drive.google.com'}
                     target="_blank"
                     rel="noreferrer"
                     className="rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 font-bold text-[#0057FF] hover:bg-[#BAE6FD]"

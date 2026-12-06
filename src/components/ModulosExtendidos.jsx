@@ -104,59 +104,30 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
     observaciones: '',
   });
 
-  const [reglasPuntos, setReglasPuntos] = useState(() =>
-    leer(KEYS.reglasPuntos, [
-      { id: 1, regla: 'Asistencia y participación en clase', puntos: 10 },
-      { id: 2, regla: 'Actividades y retos completados', puntos: 25 },
-      { id: 3, regla: 'Proyectos destacados y ayuda a compañeros', puntos: 40 },
-    ])
-  );
+  const [reglasPuntos, setReglasPuntos] = useState([]);
   const [formRegla, setFormRegla] = useState({ regla: '', puntos: 15 });
 
-  const [catalogoInsignias, setCatalogoInsignias] = useState(() =>
-    leer(KEYS.catalogoInsignias, [
-      { id: 1, nombre: 'Primer Robot', criterio: 'Armado y prueba inicial correcta', puntos: 30 },
-      { id: 2, nombre: 'Problem Solver', criterio: 'Resolución autónoma de fallas', puntos: 50 },
-      { id: 3, nombre: 'Innovador', criterio: 'Propuesta creativa en reto o práctica', puntos: 40 },
-      { id: 4, nombre: 'Proyecto Destacado', criterio: 'Proyecto sobresaliente del periodo', puntos: 60 },
-    ])
-  );
+  const [catalogoInsignias, setCatalogoInsignias] = useState([]);
   const [formInsigniaCat, setFormInsigniaCat] = useState({
     nombre: '',
     criterio: '',
     puntos: 30,
   });
   const [editInsigniaId, setEditInsigniaId] = useState(null);
-  const [insigniasOtorgadas, setInsigniasOtorgadas] = useState(() =>
-    leer(KEYS.insigniasOtorgadas, [])
-  );
+  const [insigniasOtorgadas, setInsigniasOtorgadas] = useState([]);
   const [asignarInsignia, setAsignarInsignia] = useState({
     alumno: '',
     insignia: 'Primer Robot',
   });
 
-  const [periodoRanking, setPeriodoRanking] = useState(() =>
-    leer(KEYS.periodoRanking, 'Noviembre 2026')
-  );
+  const [periodoRanking, setPeriodoRanking] = useState('Noviembre 2026');
   const [filtroGrupoRanking, setFiltroGrupoRanking] = useState('Todos');
-  const [reconocimiento, setReconocimiento] = useState(() =>
-    leer(KEYS.reconocimientoConfig, {
-      titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
-      criterio: 'Otorgado al alumno con mayor puntuación acumulada según las reglas de Cobot.',
-    })
-  );
+  const [reconocimiento, setReconocimiento] = useState({
+    titulo: 'Reconocimiento Anual al Mayor Puntaje Cobot',
+    criterio: 'Otorgado al alumno con mayor puntuación acumulada según las reglas de Cobot.',
+  });
 
-  const [materiales, setMateriales] = useState(() =>
-    leer(KEYS.materiales, [
-      {
-        id: 1,
-        titulo: 'Guía de sensores básicos',
-        tipo: 'Documento',
-        curso: 'Robótica ZMROBO',
-        recurso: 'https://cobotacademy.mx/guias/sensores',
-      },
-    ])
-  );
+  const [materiales, setMateriales] = useState([]);
   const [formMaterial, setFormMaterial] = useState({
     titulo: '',
     tipo: 'Documento',
@@ -249,6 +220,28 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
         setModulos(modulosData || []);
       }
 
+
+      // Puntos, insignias y configuración (Supabase)
+      const { data: reglasData } = await supabase.from('reglas_puntos').select('*').order('id');
+      setReglasPuntos(reglasData || []);
+      const { data: catData } = await supabase.from('catalogo_insignias').select('*').order('id');
+      setCatalogoInsignias(catData || []);
+      const { data: otorgData } = await supabase
+        .from('insignias_otorgadas')
+        .select('*')
+        .order('id', { ascending: false });
+      setInsigniasOtorgadas(otorgData || []);
+      const { data: cfgData } = await supabase.from('config_app').select('*');
+      (cfgData || []).forEach((c) => {
+        if (c.clave === 'periodo_ranking' && typeof c.valor === 'string') setPeriodoRanking(c.valor);
+        if (c.clave === 'reconocimiento' && c.valor) setReconocimiento((p) => ({ ...p, ...c.valor }));
+      });
+
+      const { data: matData } = await supabase
+        .from('materiales')
+        .select('*')
+        .order('id', { ascending: false });
+      setMateriales(matData || []);
 
       // Reportes (Supabase)
       const { data: repData } = await supabase
@@ -648,40 +641,57 @@ const moverModulo = async (id, direccion) => {
     notificar(`Reporte marcado como ${nuevoEstado}.`);
   };
 
-  const agregarRegla = (e) => {
+  const guardarConfig = async (clave, valor) => {
+    const { error } = await supabase.from('config_app').upsert({ clave, valor });
+    if (error) notificar(`No se pudo guardar la configuración: ${error.message}`);
+    else notificar('Configuración guardada.');
+  };
+
+  const agregarRegla = async (e) => {
     e.preventDefault();
     if (!formRegla.regla.trim()) return;
-    const lista = [
-      ...reglasPuntos,
-      { id: Date.now(), regla: formRegla.regla.trim(), puntos: Number(formRegla.puntos) || 0 },
-    ];
-    setReglasPuntos(lista);
-    guardar(KEYS.reglasPuntos, lista);
+    const { data, error } = await supabase
+      .from('reglas_puntos')
+      .insert([{ regla: formRegla.regla.trim(), puntos: Number(formRegla.puntos) || 0 }])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar la regla: ${error.message}`);
+      return;
+    }
+    setReglasPuntos((prev) => [...prev, data]);
     setFormRegla({ regla: '', puntos: 15 });
     notificar('Regla de puntos guardada.');
   };
 
-  const guardarInsigniaCatalogo = (e) => {
+  const guardarInsigniaCatalogo = async (e) => {
     e.preventDefault();
     if (!formInsigniaCat.nombre.trim()) return;
-    let lista;
+    const fila = {
+      nombre: formInsigniaCat.nombre.trim(),
+      criterio: formInsigniaCat.criterio,
+      puntos: Number(formInsigniaCat.puntos) || 0,
+    };
     if (editInsigniaId !== null) {
-      lista = catalogoInsignias.map((item) =>
-        item.id === editInsigniaId
-          ? { ...item, ...formInsigniaCat, puntos: Number(formInsigniaCat.puntos) || 0 }
-          : item
+      const { error } = await supabase.from('catalogo_insignias').update(fila).eq('id', editInsigniaId);
+      if (error) {
+        notificar(`No se pudo actualizar: ${error.message}`);
+        return;
+      }
+      setCatalogoInsignias((prev) =>
+        prev.map((item) => (item.id === editInsigniaId ? { ...item, ...fila } : item))
       );
       setEditInsigniaId(null);
       notificar('Insignia actualizada en el catálogo.');
     } else {
-      lista = [
-        { id: Date.now(), ...formInsigniaCat, puntos: Number(formInsigniaCat.puntos) || 0 },
-        ...catalogoInsignias,
-      ];
+      const { data, error } = await supabase.from('catalogo_insignias').insert([fila]).select().single();
+      if (error) {
+        notificar(`No se pudo guardar: ${error.message}`);
+        return;
+      }
+      setCatalogoInsignias((prev) => [data, ...prev]);
       notificar('Insignia agregada al catálogo.');
     }
-    setCatalogoInsignias(lista);
-    guardar(KEYS.catalogoInsignias, lista);
     setFormInsigniaCat({ nombre: '', criterio: '', puntos: 30 });
   };
 
@@ -690,20 +700,27 @@ const moverModulo = async (id, direccion) => {
     if (!asignarInsignia.alumno) return;
     const ins = catalogoInsignias.find((i) => i.nombre === asignarInsignia.insignia);
     const pts = ins?.puntos || 20;
-    const nuevaOtorgada = [
-      {
-        id: Date.now(),
-        alumno: asignarInsignia.alumno,
-        insignia: asignarInsignia.insignia,
-        criterio: ins?.criterio || 'Logro destacado',
-        puntos: pts,
-      },
-      ...insigniasOtorgadas,
-    ];
-    setInsigniasOtorgadas(nuevaOtorgada);
-    guardar(KEYS.insigniasOtorgadas, nuevaOtorgada);
-
     const objetivo = alumnos.find((a) => a.nombre === asignarInsignia.alumno);
+
+    const { data, error } = await supabase
+      .from('insignias_otorgadas')
+      .insert([
+        {
+          alumno_id: objetivo ? String(objetivo.id) : null,
+          alumno: asignarInsignia.alumno,
+          insignia: asignarInsignia.insignia,
+          criterio: ins?.criterio || 'Logro destacado',
+          puntos: pts,
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo otorgar la insignia: ${error.message}`);
+      return;
+    }
+    setInsigniasOtorgadas((prev) => [data, ...prev]);
+
     if (objetivo) {
       const totalPuntos = (Number(objetivo.puntos) || 0) + pts;
       await supabase.from('alumnos').update({ puntos: totalPuntos }).eq('id', objetivo.id);
@@ -716,14 +733,38 @@ const moverModulo = async (id, direccion) => {
     notificar(`Insignia "${asignarInsignia.insignia}" asignada a ${asignarInsignia.alumno}.`);
   };
 
-  const agregarMaterial = (e) => {
+  const agregarMaterial = async (e) => {
     e.preventDefault();
     if (!formMaterial.titulo.trim()) return;
-    const lista = [{ id: Date.now(), ...formMaterial }, ...materiales];
-    setMateriales(lista);
-    guardar(KEYS.materiales, lista);
+    const { data, error } = await supabase
+      .from('materiales')
+      .insert([
+        {
+          titulo: formMaterial.titulo.trim(),
+          tipo: formMaterial.tipo,
+          curso: formMaterial.curso,
+          recurso: formMaterial.recurso.trim(),
+        },
+      ])
+      .select()
+      .single();
+    if (error) {
+      notificar(`No se pudo guardar el material: ${error.message}`);
+      return;
+    }
+    setMateriales((prev) => [data, ...prev]);
     setFormMaterial({ ...formMaterial, titulo: '', recurso: '' });
     notificar('Recurso guardado para alumnos.');
+  };
+
+  const eliminarMaterial = async (m) => {
+    if (!window.confirm(`¿Eliminar "${m.titulo}"?`)) return;
+    const { error } = await supabase.from('materiales').delete().eq('id', m.id);
+    if (error) {
+      notificar(`No se pudo eliminar: ${error.message}`);
+      return;
+    }
+    setMateriales((prev) => prev.filter((x) => x.id !== m.id));
   };
 
   const reservasDe = (slotId) =>
@@ -907,7 +948,7 @@ const moverModulo = async (id, direccion) => {
       </div>
 
       {aviso && (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534]">
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534] shadow-lg">
           {aviso}
         </div>
       )}
@@ -1721,10 +1762,8 @@ const moverModulo = async (id, direccion) => {
                 <input
                   type="text"
                   value={periodoRanking}
-                  onChange={(e) => {
-                    setPeriodoRanking(e.target.value);
-                    guardar(KEYS.periodoRanking, e.target.value);
-                  }}
+                  onChange={(e) => setPeriodoRanking(e.target.value)}
+                  onBlur={(e) => guardarConfig('periodo_ranking', e.target.value)}
                   className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A]"
                 />
               </div>
@@ -1754,11 +1793,8 @@ const moverModulo = async (id, direccion) => {
               <input
                 type="text"
                 value={reconocimiento.titulo}
-                onChange={(e) => {
-                  const act = { ...reconocimiento, titulo: e.target.value };
-                  setReconocimiento(act);
-                  guardar(KEYS.reconocimientoConfig, act);
-                }}
+                onChange={(e) => setReconocimiento({ ...reconocimiento, titulo: e.target.value })}
+                onBlur={() => guardarConfig('reconocimiento', reconocimiento)}
                 className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A]"
               />
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs">
@@ -1835,6 +1871,13 @@ const moverModulo = async (id, direccion) => {
                   {m.titulo} · <span className="text-xs font-semibold text-[#0057FF]">{m.tipo}</span>
                 </p>
                 <p className="text-xs text-[#475569]">Curso: {m.curso} · {m.recurso || 'Sin enlace'}</p>
+                <button
+                  type="button"
+                  onClick={() => eliminarMaterial(m)}
+                  className="mt-1.5 rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#991B1B]"
+                >
+                  Eliminar
+                </button>
               </div>
             ))}
           </div>

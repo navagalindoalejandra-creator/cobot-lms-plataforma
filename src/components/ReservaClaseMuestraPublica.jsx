@@ -5,11 +5,12 @@ const PROGRAMAS = ['Robótica', 'Programación', 'Idiomas'];
 
 const formatoFecha = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('es-MX', {
+  const t = new Date(y, m - 1, d).toLocaleDateString('es-MX', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
+  return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
 export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
@@ -156,7 +157,7 @@ export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
                 )}
                 {porFecha.map(([fecha, lista]) => (
                   <div key={fecha}>
-                    <p className="text-sm font-bold capitalize text-[#0F172A]">{formatoFecha(fecha)}</p>
+                    <p className="text-sm font-bold text-[#0F172A]">{formatoFecha(fecha)}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {lista.map((s) => (
                         <button

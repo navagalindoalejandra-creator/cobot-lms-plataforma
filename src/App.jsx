@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 import Alumnos from './components/Alumnos';
 import Profesores from './components/Profesores';
-import Tareas from './components/Tareas';
+import Planeaciones from './components/Planeaciones';
 import VistaProfesor from './components/VistaProfesor';
 import VistaAlumno from './components/VistaAlumno';
 import ModulosExtendidos from './components/ModulosExtendidos';
@@ -236,7 +236,7 @@ function ResumenAdmin({ onIrA }) {
           .from('alumnos')
           .select('id, nombre, grupo, nivel, asistencia, puntos, progreso', { count: 'exact' }),
         supabase
-          .from('tareas')
+          .from('planeaciones')
           .select('id, titulo', { count: 'exact' })
           .order('id', { ascending: false })
           .limit(3),
@@ -762,7 +762,7 @@ export default function App() {
           {menuId === 'profesores' && sesion.rol === 'Administración' && <Profesores />}
           {menuId === 'alumnos' && sesion.rol === 'Administración' && <Alumnos />}
           {menuId === 'planeaciones' &&
-            (sesion.rol === 'Profesor' || sesion.rol === 'Administración') && <Tareas />}
+            (sesion.rol === 'Profesor' || sesion.rol === 'Administración') && <Planeaciones rol={sesion.rol} />}
           {menuId === 'sugerencias' &&
             (sesion.rol === 'Administración' || sesion.rol === 'Alumno') && (
               <Sugerencias rol={sesion.rol} alumnoId={sesion.alumnoId} />
