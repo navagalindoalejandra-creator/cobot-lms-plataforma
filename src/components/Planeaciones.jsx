@@ -228,7 +228,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
               <p className="font-bold">{p.titulo}</p>
               <p className="text-xs text-[#475569]">
                 {nombreMes(p.mes)} · {p.grupo || 'General'}
-                {esAdmin && p.profesor ? ` · Profesor: ${p.profesor}` : ''}
+                {esAdmin ? ` · Profesor: ${p.profesor || 'Sin nombre'}` : ''}
               </p>
               {p.notas && <p className="text-xs text-[#334155]">{p.notas}</p>}
             </div>

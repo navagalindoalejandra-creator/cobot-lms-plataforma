@@ -1,7 +1,36 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-const ESTADO_CLASE_ALUMNO_KEY = 'cobot_lms_estado_proxima_clase_v1';
+const DIAS_SEMANA = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
+const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const diasDe = (txt) => {
+  const t = sinAcentos(txt);
+  return Object.keys(DIAS_SEMANA).filter((d) => t.includes(d)).map((d) => DIAS_SEMANA[d]);
+};
+const horaInicio = (franja) => {
+  const m = String(franja || '').match(/(\d{1,2}):(\d{2})/);
+  return m ? [Number(m[1]), Number(m[2])] : [9, 0];
+};
+const isoFecha = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const proximasClases = (horarios) => {
+  const ahora = new Date();
+  const lista = [];
+  horarios.forEach((h) => {
+    const [hh, mm] = horaInicio(h.franja);
+    diasDe(h.dias).forEach((dow) => {
+      const f = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      f.setDate(f.getDate() + ((dow - f.getDay() + 7) % 7));
+      let inicio = new Date(f.getFullYear(), f.getMonth(), f.getDate(), hh, mm);
+      if (inicio <= ahora) {
+        f.setDate(f.getDate() + 7);
+        inicio = new Date(f.getFullYear(), f.getMonth(), f.getDate(), hh, mm);
+      }
+      lista.push({ horario: h, fecha: isoFecha(f), inicio });
+    });
+  });
+  return lista.sort((a, b) => a.inicio - b.inicio);
+};
 
 const leerLista = (key, fallback) => {
   try {
@@ -14,35 +43,15 @@ const leerLista = (key, fallback) => {
   }
 };
 
-const leerObjeto = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const guardarSeguro = (key, val) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {
-    // Sin acción si localStorage no está disponible
-  }
-};
-
 export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = null, correo = '' }) {
   const [alumnos, setAlumnos] = useState([]);
   const [ranking, setRanking] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  const [estadoClaseAlumno, setEstadoClaseAlumno] = useState(() =>
-    leerObjeto(ESTADO_CLASE_ALUMNO_KEY, {
-      estado: 'Agendada',
-      horasRestantes: 18,
-      mensaje: '',
-    })
-  );
+  const [agenda, setAgenda] = useState([]);
+  const [reagendando, setReagendando] = useState(null);
+  const [procesandoClase, setProcesandoClase] = useState(false);
+  const [mensajeClase, setMensajeClase] = useState(null);
 
   const modulosGuardados = leerLista('cobot_lms_modulos_v2', [
     { id: 1, curso: 'Robótica ZMROBO', titulo: 'Módulo 1: Ensamble y motores', orden: 1 },
@@ -101,7 +110,6 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
       .order('id', { ascending: false })
       .then(({ data }) => setMaterialesGuardados(data || []));
   }, []);
-  const clasesMuestraGuardadas = leerLista('cobot_lms_clases_muestra_v2', []);
   const [horariosGuardados, setHorariosGuardados] = useState([]);
   useEffect(() => {
     supabase
@@ -129,28 +137,132 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
 
   const alumno = alumnos[0] || null;
 
-  const agendarProximaClase = () => {
-    const actualizado = {
-      ...estadoClaseAlumno,
-      estado: 'Agendada',
-      mensaje: 'Clase confirmada en tu agenda.',
-    };
-    setEstadoClaseAlumno(actualizado);
-    guardarSeguro(ESTADO_CLASE_ALUMNO_KEY, actualizado);
+  const cargarAgenda = async () => {
+    const { data } = await supabase.from('clases_agenda').select('*');
+    setAgenda(data || []);
+  };
+  useEffect(() => {
+    cargarAgenda();
+  }, []);
+
+  // La regla de las 24 horas la valida la base de datos con la hora del servidor
+  const gestionarClase = async (oc, accion, extra = {}) => {
+    setProcesandoClase(true);
+    const { data, error } = await supabase.rpc('gestionar_clase', {
+      p_horario_id: oc.horario.id,
+      p_fecha: oc.fecha,
+      p_accion: accion,
+      p_nueva_fecha: extra.fecha || null,
+      p_nueva_hora: extra.hora || null,
+    });
+    setProcesandoClase(false);
+    if (error) {
+      setMensajeClase({ clave: `${oc.horario.id}|${oc.fecha}`, tipo: 'error', texto: error.message });
+      return;
+    }
+    setMensajeClase({ clave: `${oc.horario.id}|${oc.fecha}`, tipo: 'ok', texto: data?.mensaje || 'Listo.' });
+    setReagendando(null);
+    cargarAgenda();
   };
 
-  const cancelarProximaClase = () => {
-    const horas = Number(estadoClaseAlumno.horasRestantes);
-    const dentroDe24h = !Number.isNaN(horas) && horas <= 24;
-    const actualizado = {
-      ...estadoClaseAlumno,
-      estado: dentroDe24h ? 'Cancelada (regla 24h · no reagendable)' : 'Cancelada',
-      mensaje: dentroDe24h
-        ? 'Cancelada dentro de las 24 horas previas: ya no permite reagendar en este ciclo.'
-        : 'Clase cancelada correctamente.',
-    };
-    setEstadoClaseAlumno(actualizado);
-    guardarSeguro(ESTADO_CLASE_ALUMNO_KEY, actualizado);
+  const clasesAlumno = proximasClases(
+    horariosGuardados.some((h) => h.referencia === alumno?.grupo)
+      ? horariosGuardados.filter((h) => h.referencia === alumno?.grupo)
+      : horariosGuardados
+  );
+
+  const tarjetaClase = (oc) => {
+    const clave = `${oc.horario.id}|${oc.fecha}`;
+    const reg = agenda.find((a) => `${a.horario_id}|${a.fecha}` === clave);
+    const horasFaltan = (oc.inicio - new Date()) / 36e5;
+    const dentro24 = horasFaltan < 24;
+    const msg = mensajeClase?.clave === clave ? mensajeClase : null;
+    const fechaTxt = oc.inicio.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+    return (
+      <div key={clave} className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
+        <p className="font-bold text-[#0F172A]">
+          {oc.horario.referencia} · {fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1)}
+        </p>
+        <p className="text-[#334155]">
+          Horario: {oc.horario.franja} · Profesor: {oc.horario.profesor || 'Por asignar'}
+        </p>
+        <p className="font-semibold text-[#0057FF]">
+          Estado: {reg ? reg.estado : 'Agendada'}
+          {reg?.estado === 'Reagendada' && reg.nueva_fecha ? ` → ${reg.nueva_fecha} ${reg.nueva_hora || ''}` : ''}
+        </p>
+        {!reg && (
+          <>
+            <p className="text-[11px] text-[#64748B]">
+              {dentro24
+                ? 'Faltan menos de 24 horas: ya no se puede reagendar. Si cancelas, no podrás reagendar esta clase.'
+                : `Puedes cancelar o reagendar hasta 24 horas antes (faltan ${Math.floor(horasFaltan)} h).`}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                disabled={dentro24 || procesandoClase}
+                onClick={() => setReagendando({ clave, fecha: '', hora: oc.horario.franja })}
+                className="rounded-lg bg-[#0057FF] px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Reagendar
+              </button>
+              <button
+                type="button"
+                disabled={procesandoClase}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      dentro24
+                        ? 'Faltan menos de 24 horas. La clase se cancelará y NO podrá reagendarse. ¿Continuar?'
+                        : '¿Cancelar esta clase?'
+                    )
+                  )
+                    gestionarClase(oc, 'cancelar');
+                }}
+                className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 font-bold text-[#991B1B] disabled:opacity-50"
+              >
+                Cancelar clase
+              </button>
+            </div>
+          </>
+        )}
+        {reagendando?.clave === clave && (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg bg-white p-3">
+            <div>
+              <label className="block font-semibold">Nueva fecha</label>
+              <input
+                type="date"
+                min={isoFecha(new Date())}
+                value={reagendando.fecha}
+                onChange={(e) => setReagendando({ ...reagendando, fecha: e.target.value })}
+                className="rounded-lg border border-[#CBD5E1] px-2 py-1"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold">Horario</label>
+              <input
+                value={reagendando.hora}
+                onChange={(e) => setReagendando({ ...reagendando, hora: e.target.value })}
+                className="w-32 rounded-lg border border-[#CBD5E1] px-2 py-1"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={!reagendando.fecha || procesandoClase}
+              onClick={() => gestionarClase(oc, 'reagendar', { fecha: reagendando.fecha, hora: reagendando.hora })}
+              className="rounded-lg bg-[#0057FF] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+            >
+              Confirmar
+            </button>
+          </div>
+        )}
+        {msg && (
+          <p className={`text-[11px] font-semibold ${msg.tipo === 'ok' ? 'text-[#166534]' : 'text-[#991B1B]'}`}>
+            {msg.texto}
+          </p>
+        )}
+      </div>
+    );
   };
 
   const posicionRanking = Math.max(1, ranking.findIndex((r) => r.es_mio) + 1);
@@ -218,11 +330,6 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
     .map((p) => p[0])
     .join('')
     .toUpperCase();
-
-  const bloqueadoPor24h =
-    String(estadoClaseAlumno.estado || '').toLowerCase().includes('24h') ||
-    Number(estadoClaseAlumno.horasRestantes) <= 24 &&
-      String(estadoClaseAlumno.estado || '').toLowerCase().includes('cancelada');
 
   if (!cargando && !alumno && seccion !== 'materiales') {
     return (
@@ -390,42 +497,10 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
 
               <div className="space-y-2 pt-2">
                 <p className="text-xs font-medium text-[#64748B]">Próximas clases</p>
-                {horariosGuardados.map((h) => (
-                  <div
-                    key={h.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs space-y-2"
-                  >
-                    <p className="font-bold text-[#0F172A]">
-                      {h.referencia} · {h.dias}
-                    </p>
-                    <p className="text-[#334155]">Horario: {h.franja}</p>
-                    <p className="font-semibold text-[#0057FF]">
-                      Estado actual: {estadoClaseAlumno.estado}
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={bloqueadoPor24h}
-                        onClick={agendarProximaClase}
-                        className="rounded-lg bg-[#0057FF] px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Agendar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelarProximaClase}
-                        className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#991B1B]"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                    {estadoClaseAlumno.mensaje && (
-                      <p className="text-[11px] font-semibold text-[#334155]">
-                        {estadoClaseAlumno.mensaje}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {clasesAlumno.length === 0 && (
+                  <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">Aún no tienes clases programadas.</p>
+                )}
+                {clasesAlumno.map((oc) => tarjetaClase(oc))}
               </div>
             </div>
           </div>
@@ -625,62 +700,10 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
           </p>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {horariosGuardados.map((h) => (
-              <div
-                key={h.id}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm space-y-2"
-              >
-                <p className="text-xs font-bold uppercase text-[#0057FF]">Clase · {h.dias}</p>
-                <p className="font-bold text-[#0F172A]">{h.referencia}</p>
-                <p className="text-xs text-[#334155]">Horario: {h.franja}</p>
-                <p className="text-xs font-bold text-[#0057FF]">
-                  Estado: {estadoClaseAlumno.estado}
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={bloqueadoPor24h}
-                    onClick={agendarProximaClase}
-                    className="rounded-lg bg-[#0057FF] px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Agendar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelarProximaClase}
-                    className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#991B1B]"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-                {estadoClaseAlumno.mensaje && (
-                  <p className="text-xs font-semibold text-[#334155]">
-                    {estadoClaseAlumno.mensaje}
-                  </p>
-                )}
-              </div>
-            ))}
-
-            {clasesMuestraGuardadas
-              .filter(
-                (c) =>
-                  !alumno ||
-                  (c.alumno || '').toLowerCase() === (alumno.nombre || '').toLowerCase()
-              )
-              .map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm space-y-1"
-                >
-                  <p className="text-xs font-bold uppercase text-[#0057FF]">Sesión · {c.estado}</p>
-                  <p className="font-bold text-[#0F172A]">
-                    {c.alumno} ({c.programa})
-                  </p>
-                  <p className="text-xs text-[#334155]">
-                    Fecha: {c.fecha || 'Por definir'} · Hora: {c.hora || 'Por definir'}
-                  </p>
-                </div>
-              ))}
+            {clasesAlumno.length === 0 && (
+              <p className="rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]">Aún no tienes clases programadas.</p>
+            )}
+            {clasesAlumno.map((oc) => tarjetaClase(oc))}
           </div>
         </div>
       )}

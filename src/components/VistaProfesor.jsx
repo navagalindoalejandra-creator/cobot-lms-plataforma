@@ -406,6 +406,13 @@ export default function VistaProfesor({ seccion = 'panel' }) {
       notificar('Pega el enlace completo de Google Drive (empieza con https://).');
       return;
     }
+    const { data: usr } = await supabase.auth.getUser();
+    const { data: pf } = await supabase
+      .from('perfiles')
+      .select('nombre')
+      .eq('id', usr?.user?.id)
+      .maybeSingle();
+    const nombreProf = pf?.nombre || perfilDocente.nombre || usr?.user?.email || '';
     const { data, error } = await supabase
       .from('planeaciones')
       .insert([
@@ -414,7 +421,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
           mes: formPlaneacion.mes,
           grupo: formPlaneacion.grupo,
           drive_url: formPlaneacion.driveUrl.trim(),
-          profesor: perfilDocente.nombre || '',
+          profesor: nombreProf,
         },
       ])
       .select()

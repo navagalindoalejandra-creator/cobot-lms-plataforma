@@ -136,6 +136,7 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
   });
 
   const [clasesMuestra, setClasesMuestra] = useState([]);
+  const [clasesAgenda, setClasesAgenda] = useState([]);
   const [slots, setSlots] = useState([]);
   const [formSlot, setFormSlot] = useState({
     fecha: '',
@@ -242,6 +243,12 @@ export default function ModulosExtendidos({ seccion = 'cursos', rol = 'Administr
         .select('*')
         .order('id', { ascending: false });
       setMateriales(matData || []);
+
+      const { data: agData } = await supabase
+        .from('clases_agenda')
+        .select('*')
+        .order('id', { ascending: false });
+      setClasesAgenda(agData || []);
 
       // Reportes (Supabase)
       const { data: repData } = await supabase
@@ -2198,6 +2205,42 @@ const moverModulo = async (id, direccion) => {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
+              Cancelaciones y reagendaciones de alumnos ({clasesAgenda.length})
+            </h3>
+            {clasesAgenda.length === 0 && (
+              <p className="text-sm text-[#64748B]">Sin cambios registrados.</p>
+            )}
+            {clasesAgenda.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-[#0F172A]">
+                    {c.alumno || 'Alumno'} · {c.referencia} · {c.fecha}
+                  </p>
+                  <p className="text-[#475569]">
+                    {c.franja}
+                    {c.estado === 'Reagendada' && c.nueva_fecha ? ` → nueva fecha: ${c.nueva_fecha} ${c.nueva_hora || ''}` : ''}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    c.estado === 'Cancelada tardía'
+                      ? 'bg-[#FEE2E2] text-[#991B1B]'
+                      : c.estado === 'Reagendada'
+                      ? 'bg-[#E0F2FE] text-[#0057FF]'
+                      : 'bg-[#FEF3C7] text-[#92400E]'
+                  }`}
+                >
+                  {c.estado}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}
