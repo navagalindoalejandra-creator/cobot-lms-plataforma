@@ -1,298 +1,352 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import VistaAlumno from './VistaAlumno';
 
-const obtenerIniciales = (nombre = '') =>
-  nombre
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase() || 'AL';
+const iniciales = (nombre = '') =>
+  nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'AL';
+
+const formVacio = () => ({
+  nombre: '',
+  grupo: '',
+  nivel: 'Básico',
+  asistencia: 100,
+  puntos: 0,
+  progreso: 0,
+  estado: 'Activo',
+});
+
+const esActivo = (a) => (a.estado || 'Activo').toLowerCase() === 'activo';
 
 export default function Alumnos() {
   const [alumnos, setAlumnos] = useState([]);
+  const [grupos, setGrupos] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [enviando, setEnviando] = useState(false);
-  const [mensaje, setMensaje] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const [form, setForm] = useState(formVacio());
+  const [editandoId, setEditandoId] = useState(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('todos');
+  const [verId, setVerId] = useState(null);
 
-  const [form, setForm] = useState({
-    nombre: '',
-    grupo: 'Robótica ZMROBO',
-    nivel: 'Básico',
-    asistencia: 100,
-    puntos: 0,
-    progreso: 0,
-    estado: 'Activo',
-  });
+  const notificar = (tipo, texto) => {
+    setAviso({ tipo, texto });
+    setTimeout(() => setAviso(null), 3500);
+  };
 
-  const cargarAlumnos = async () => {
+  const cargar = async () => {
     setCargando(true);
-    const { data, error } = await supabase
-      .from('alumnos')
-      .select('id, nombre, grupo, nivel, asistencia, puntos, progreso, estado')
-      .order('id', { ascending: false });
-
-    if (error) {
-      setMensaje({ tipo: 'error', texto: `Error al cargar alumnos: ${error.message}` });
-    } else {
-      setAlumnos(data || []);
-    }
+    const [{ data, error }, { data: gr }] = await Promise.all([
+      supabase
+        .from('alumnos')
+        .select('id, nombre, grupo, nivel, asistencia, puntos, progreso, estado')
+        .order('nombre', { ascending: true }),
+      supabase.from('grupos_clase').select('id, nombre').order('nombre'),
+    ]);
+    if (error) notificar('error', `Error al cargar alumnos: ${error.message}`);
+    setAlumnos(data || []);
+    setGrupos(gr || []);
     setCargando(false);
   };
 
   useEffect(() => {
-    cargarAlumnos();
+    cargar();
   }, []);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-  };
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const crearAlumno = async (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     if (!form.nombre.trim()) return;
-
-    setEnviando(true);
-    setMensaje(null);
-
-    const payload = {
+    setGuardando(true);
+    const fila = {
       nombre: form.nombre.trim(),
       grupo: form.grupo.trim() || 'General',
-      nivel: form.nivel.trim() || 'Básico',
+      nivel: form.nivel,
       asistencia: Number(form.asistencia) || 0,
       puntos: Number(form.puntos) || 0,
       progreso: Number(form.progreso) || 0,
       estado: form.estado,
     };
-
-    const { error } = await supabase.from('alumnos').insert([payload]);
-
-    if (error) {
-      setMensaje({ tipo: 'error', texto: `No se pudo registrar: ${error.message}` });
-    } else {
-      setMensaje({ tipo: 'ok', texto: 'Cuenta de alumno registrada correctamente.' });
-      setForm({
-        nombre: '',
-        grupo: 'Robótica ZMROBO',
-        nivel: 'Básico',
-        asistencia: 100,
-        puntos: 0,
-        progreso: 0,
-        estado: 'Activo',
-      });
-      await cargarAlumnos();
-    }
-    setEnviando(false);
+    const { error } =
+      editandoId !== null
+        ? await supabase.from('alumnos').update(fila).eq('id', editandoId)
+        : await supabase.from('alumnos').insert([fila]);
+    setGuardando(false);
+    if (error) return notificar('error', `No se pudo guardar: ${error.message}`);
+    notificar('ok', editandoId !== null ? 'Alumno actualizado correctamente.' : 'Cuenta de alumno registrada.');
+    setForm(formVacio());
+    setEditandoId(null);
+    cargar();
   };
 
-  const eliminarAlumno = async (id, nombre) => {
-    const confirmar = window.confirm(`¿Eliminar el registro de "${nombre}"?`);
-    if (!confirmar) return;
-
-    setMensaje(null);
-    const { error } = await supabase.from('alumnos').delete().eq('id', id);
-
-    if (error) {
-      setMensaje({ tipo: 'error', texto: `No se pudo eliminar: ${error.message}` });
-    } else {
-      setMensaje({ tipo: 'ok', texto: 'Registro de alumno eliminado.' });
-      setAlumnos((prev) => prev.filter((a) => a.id !== id));
-    }
+  const editar = (a) => {
+    setEditandoId(a.id);
+    setForm({
+      nombre: a.nombre || '',
+      grupo: a.grupo === 'General' ? '' : a.grupo || '',
+      nivel: a.nivel || 'Básico',
+      asistencia: a.asistencia ?? 0,
+      puntos: a.puntos ?? 0,
+      progreso: a.progreso ?? 0,
+      estado: esActivo(a) ? 'Activo' : 'Inactivo',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const cancelar = () => {
+    setEditandoId(null);
+    setForm(formVacio());
+  };
+
+  // Activar / desactivar: cambia el estado y también bloquea el acceso de su cuenta
+  const alternarEstado = async (a) => {
+    const nuevo = esActivo(a) ? 'Inactivo' : 'Activo';
+    const { error } = await supabase.from('alumnos').update({ estado: nuevo }).eq('id', a.id);
+    if (error) return notificar('error', `No se pudo cambiar el estado: ${error.message}`);
+    await supabase.from('perfiles').update({ activo: nuevo === 'Activo' }).eq('alumno_id', String(a.id));
+    setAlumnos((prev) => prev.map((x) => (x.id === a.id ? { ...x, estado: nuevo } : x)));
+    notificar('ok', `Cuenta de ${a.nombre} ${nuevo === 'Activo' ? 'activada' : 'desactivada'}.`);
+  };
+
+  const eliminar = async (a) => {
+    if (!window.confirm(`¿Eliminar definitivamente a "${a.nombre}"? Esta acción no se puede deshacer.`)) return;
+    const { error } = await supabase.from('alumnos').delete().eq('id', a.id);
+    if (error) return notificar('error', `No se pudo eliminar: ${error.message}`);
+    setAlumnos((prev) => prev.filter((x) => x.id !== a.id));
+    if (editandoId === a.id) cancelar();
+    notificar('ok', 'Alumno eliminado.');
+  };
+
+  const visibles = useMemo(() => {
+    const t = busqueda.toLowerCase();
+    return alumnos.filter(
+      (a) =>
+        (filtroEstado === 'todos' || (filtroEstado === 'Activo') === esActivo(a)) &&
+        (!t || (a.nombre || '').toLowerCase().includes(t) || (a.grupo || '').toLowerCase().includes(t))
+    );
+  }, [alumnos, busqueda, filtroEstado]);
+
+  const opcionesGrupo = useMemo(() => {
+    const nombres = grupos.map((g) => g.nombre);
+    return form.grupo && !nombres.includes(form.grupo) ? [form.grupo, ...nombres] : nombres;
+  }, [grupos, form.grupo]);
+
+  const campo =
+    'w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#0057FF] focus:ring-2 focus:ring-[#0057FF]/20';
+  const etiqueta = 'mb-1 block text-sm font-medium text-[#0F172A]';
+
+  // ---------- Consulta del expediente de un alumno ----------
+  if (verId !== null) {
+    const a = alumnos.find((x) => x.id === verId);
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E9F2] bg-white p-4">
+          <button
+            type="button"
+            onClick={() => setVerId(null)}
+            className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold hover:bg-[#F8FAFC]"
+          >
+            ← Volver a la lista de alumnos
+          </button>
+          <p className="text-sm text-[#334155]">
+            Expediente de <b>{a?.nombre}</b> · vista de consulta (solo lectura)
+          </p>
+        </div>
+        <VistaAlumno seccion="expediente-alumno" alumnoId={verId} correo="" soloLectura />
+      </div>
+    );
+  }
 
   return (
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 ">
-        <h2 style={{ color: '#0F172A' }} className="mt-2 text-xl font-semibold text-[#0F172A]">
-          Gestión de Alumnos
-        </h2>
-        <p className="mt-1 text-sm text-[#334155]">
-          Alta de cuentas de alumnos, estado activo/inactivo y consulta general sin edición directa desde esta vista.
-        </p>
-      </div>
-
-      {mensaje && (
+      {aviso && (
         <div
-          className={`rounded-xl border px-4 py-3 text-sm font-bold ${
-            mensaje.tipo === 'ok'
+          className={`fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-bold shadow-lg ${
+            aviso.tipo === 'ok'
               ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
               : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
           }`}
         >
-          {mensaje.texto}
+          {aviso.texto}
         </div>
       )}
 
-      <form
-        onSubmit={crearAlumno}
-        className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
-      >
-        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-          Nueva Cuenta de Alumno
-        </h3>
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#E5E9F2] bg-white p-6 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-xl font-semibold">Gestión de Alumnos</h2>
+          <p className="mt-1 text-sm text-[#334155]">
+            Crea, edita, activa o desactiva cuentas de alumnos y consulta su expediente.
+          </p>
+        </div>
+        <div className="rounded-xl bg-[#EAF1FF] px-4 py-2 text-sm font-semibold text-[#0041C4]">
+          Total: {alumnos.length}
+        </div>
+      </div>
 
+      <form onSubmit={guardar} className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6">
+        <h3 className="text-base font-semibold">
+          {editandoId !== null ? 'Editar Alumno' : 'Nuevo Alumno'}
+        </h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Nombre completo *</label>
-            <input
-              type="text"
-              name="nombre"
-              required
-              value={form.nombre}
-              onChange={handleChange}
-              placeholder="Ej. Sofía Morales Pérez"
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            />
+            <label className={etiqueta}>Nombre completo *</label>
+            <input className={campo} required value={form.nombre} onChange={set('nombre')} placeholder="Ej. Sofía Morales Pérez" />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Curso / Grupo</label>
-            <input
-              type="text"
-              name="grupo"
-              value={form.grupo}
-              onChange={handleChange}
-              placeholder="Ej. Robótica ZMROBO"
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            />
+            <label className={etiqueta}>Grupo asignado</label>
+            <select className={campo} value={form.grupo} onChange={set('grupo')}>
+              <option value="">Sin grupo asignado</option>
+              {opcionesGrupo.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Nivel</label>
-            <select
-              name="nivel"
-              value={form.nivel}
-              onChange={handleChange}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            >
+            <label className={etiqueta}>Nivel</label>
+            <select className={campo} value={form.nivel} onChange={set('nivel')}>
               <option value="Básico">Básico</option>
               <option value="Intermedio">Intermedio</option>
               <option value="Avanzado">Avanzado</option>
             </select>
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Asistencia (%)</label>
-            <input
-              type="number"
-              name="asistencia"
-              min="0"
-              max="100"
-              value={form.asistencia}
-              onChange={handleChange}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            />
+            <label className={etiqueta}>Asistencia (%)</label>
+            <input className={campo} type="number" min="0" max="100" value={form.asistencia} onChange={set('asistencia')} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Puntos iniciales</label>
-            <input
-              type="number"
-              name="puntos"
-              min="0"
-              value={form.puntos}
-              onChange={handleChange}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            />
+            <label className={etiqueta}>Puntos</label>
+            <input className={campo} type="number" min="0" value={form.puntos} onChange={set('puntos')} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Progreso (%)</label>
-            <input
-              type="number"
-              name="progreso"
-              min="0"
-              max="100"
-              value={form.progreso}
-              onChange={handleChange}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            />
+            <label className={etiqueta}>Progreso (%)</label>
+            <input className={campo} type="number" min="0" max="100" value={form.progreso} onChange={set('progreso')} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Estado de cuenta</label>
-            <select
-              name="estado"
-              value={form.estado}
-              onChange={handleChange}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
-            >
+            <label className={etiqueta}>Estado de cuenta</label>
+            <select className={campo} value={form.estado} onChange={set('estado')}>
               <option value="Activo">Activo</option>
               <option value="Inactivo">Inactivo</option>
             </select>
           </div>
         </div>
-
-        <button
-          type="submit"
-          disabled={enviando}
-          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#0041C4] disabled:opacity-50"
-        >
-          {enviando ? 'Guardando...' : 'Registrar alumno'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="submit"
+            disabled={guardando}
+            className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0041C4] disabled:opacity-50"
+          >
+            {guardando ? 'Guardando…' : editandoId !== null ? 'Guardar cambios' : 'Registrar alumno'}
+          </button>
+          {editandoId !== null && (
+            <button
+              type="button"
+              onClick={cancelar}
+              className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-medium"
+            >
+              Cancelar edición
+            </button>
+          )}
+        </div>
       </form>
 
-      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6">
-        <h3 style={{ color: '#0F172A' }} className="mb-4 text-base font-semibold text-[#0F172A]">
-          Alumnos Registrados ({alumnos.length})
-        </h3>
+      <div className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <h3 className="text-base font-semibold">Lista de Alumnos</h3>
+          <div className="flex flex-wrap gap-2">
+            <select
+              className={`${campo} !w-auto`}
+              value={filtroEstado}
+              onChange={(e) => setFiltroEstado(e.target.value)}
+            >
+              <option value="todos">Todos</option>
+              <option value="Activo">Solo activos</option>
+              <option value="Inactivo">Solo inactivos</option>
+            </select>
+            <input
+              className={`${campo} sm:!w-72`}
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre o grupo…"
+            />
+          </div>
+        </div>
 
         {cargando ? (
-          <p className="text-sm text-[#475569]">Cargando alumnos...</p>
-        ) : alumnos.length === 0 ? (
-          <p className="text-sm text-[#475569]">No hay alumnos registrados aún.</p>
+          <p className="py-6 text-sm text-[#475569]">Cargando alumnos…</p>
+        ) : visibles.length === 0 ? (
+          <p className="py-6 text-sm text-[#475569]">No hay alumnos que coincidan.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]">
-                  <th className="px-3 py-2">Alumno</th>
-                  <th className="px-3 py-2">Grupo / Curso</th>
-                  <th className="px-3 py-2">Nivel</th>
-                  <th className="px-3 py-2">Asistencia</th>
-                  <th className="px-3 py-2">Puntos</th>
-                  <th className="px-3 py-2">Progreso</th>
-                  <th className="px-3 py-2">Estado</th>
-                  <th className="px-3 py-2 text-right">Acción</th>
+                <tr className="border-b border-[#E2E8F0] text-xs uppercase tracking-wider text-[#475569]">
+                  <th className="px-3 py-3">Alumno</th>
+                  <th className="px-3 py-3">Grupo</th>
+                  <th className="px-3 py-3">Nivel</th>
+                  <th className="px-3 py-3">Asist.</th>
+                  <th className="px-3 py-3">Puntos</th>
+                  <th className="px-3 py-3">Progreso</th>
+                  <th className="px-3 py-3">Estado</th>
+                  <th className="px-3 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
-                {alumnos.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-3 py-2.5">
+                {visibles.map((a) => (
+                  <tr key={a.id} className="hover:bg-[#F8FAFC]">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E0F2FE] text-xs font-bold text-[#0057FF]">
-                          {obtenerIniciales(a.nombre)}
+                          {iniciales(a.nombre)}
                         </span>
-                        <span className="font-semibold text-[#0F172A]">{a.nombre}</span>
+                        <span className="font-semibold">{a.nombre}</span>
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 text-[#334155]">{a.grupo || 'General'}</td>
-                    <td className="px-3 py-2.5 text-[#334155]">{a.nivel || 'Básico'}</td>
-                    <td className="px-3 py-2.5 font-semibold text-[#0F172A]">{a.asistencia ?? 0}%</td>
-                    <td className="px-3 py-2.5 font-bold text-[#0057FF]">{a.puntos ?? 0} pts</td>
-                    <td className="px-3 py-2.5 text-[#334155]">{a.progreso ?? 0}%</td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3 text-[#334155]">{a.grupo || 'General'}</td>
+                    <td className="px-3 py-3 text-[#334155]">{a.nivel || 'Básico'}</td>
+                    <td className="px-3 py-3 font-semibold">{a.asistencia ?? 0}%</td>
+                    <td className="px-3 py-3 font-bold text-[#0057FF]">{a.puntos ?? 0}</td>
+                    <td className="px-3 py-3 text-[#334155]">{a.progreso ?? 0}%</td>
+                    <td className="px-3 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          (a.estado || 'Activo') === 'Activo'
-                            ? 'bg-[#DCFCE7] text-[#166534]'
-                            : 'bg-[#F1F5F9] text-[#475569]'
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          esActivo(a) ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#475569]'
                         }`}
                       >
-                        {a.estado || 'Activo'}
+                        {esActivo(a) ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => eliminarAlumno(a.id, a.nombre)}
-                        className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3 py-1 text-xs font-bold text-[#991B1B]"
-                      >
-                        Eliminar
-                      </button>
+                    <td className="px-3 py-3 text-right">
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setVerId(a.id)}
+                          className="rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-2.5 py-1.5 text-xs font-semibold text-[#0057FF]"
+                        >
+                          Ver expediente
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => editar(a)}
+                          className="rounded-lg border border-[#FDE68A] bg-[#FEF3C7] px-2.5 py-1.5 text-xs font-semibold text-[#92400E]"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => alternarEstado(a)}
+                          className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#334155]"
+                        >
+                          {esActivo(a) ? 'Desactivar' : 'Activar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => eliminar(a)}
+                          className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-2.5 py-1.5 text-xs font-semibold text-[#991B1B]"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

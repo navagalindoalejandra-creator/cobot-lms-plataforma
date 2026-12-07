@@ -43,7 +43,13 @@ const leerLista = (key, fallback) => {
   }
 };
 
-export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = null, correo = '' }) {
+export default function VistaAlumno({
+  seccion = 'expediente-alumno',
+  alumnoId = null,
+  correo = '',
+  soloLectura = false,
+}) {
+  const [posicionAdmin, setPosicionAdmin] = useState(1);
   const [alumnos, setAlumnos] = useState([]);
   const [ranking, setRanking] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -130,6 +136,15 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
       }
       const { data: rk } = await supabase.rpc('ranking_alumnos');
       setRanking(rk || []);
+      if (soloLectura && alumnoId) {
+        // Consulta de Administración: posición calculada por puntos
+        const { data: todos } = await supabase
+          .from('alumnos')
+          .select('id, puntos')
+          .order('puntos', { ascending: false });
+        const idx = (todos || []).findIndex((x) => String(x.id) === String(alumnoId));
+        setPosicionAdmin(idx >= 0 ? idx + 1 : 1);
+      }
       setCargando(false);
     };
     cargarDatos();
@@ -173,7 +188,9 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
 
   const tarjetaClase = (oc) => {
     const clave = `${oc.horario.id}|${oc.fecha}`;
-    const reg = agenda.find((a) => `${a.horario_id}|${a.fecha}` === clave);
+    const reg = agenda.find(
+      (a) => `${a.horario_id}|${a.fecha}` === clave && String(a.alumno_id) === String(alumnoId ?? alumno?.id)
+    );
     const horasFaltan = (oc.inicio - new Date()) / 36e5;
     const dentro24 = horasFaltan < 24;
     const msg = mensajeClase?.clave === clave ? mensajeClase : null;
@@ -190,7 +207,7 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
           Estado: {reg ? reg.estado : 'Agendada'}
           {reg?.estado === 'Reagendada' && reg.nueva_fecha ? ` → ${reg.nueva_fecha} ${reg.nueva_hora || ''}` : ''}
         </p>
-        {!reg && (
+        {!reg && !soloLectura && (
           <>
             <p className="text-[11px] text-[#64748B]">
               {dentro24
@@ -265,7 +282,9 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
     );
   };
 
-  const posicionRanking = Math.max(1, ranking.findIndex((r) => r.es_mio) + 1);
+  const posicionRanking = soloLectura
+    ? posicionAdmin
+    : Math.max(1, ranking.findIndex((r) => r.es_mio) + 1);
 
   const progresoGeneral = Number(alumno?.progreso) || 0;
   const modulosOrdenados = [...modulosGuardados].sort((a, b) => (a.orden || 0) - (b.orden || 0));
@@ -295,17 +314,23 @@ export default function VistaAlumno({ seccion = 'expediente-alumno', alumnoId = 
   const modulosCompletados = modulosConDetalle.filter((m) => m.estatus === 'Completado');
 
   // La base de datos ya entrega solo los reportes de este alumno
-  const reportesAlumno = alumno ? reportesGuardados : [];
+  // Solo los registros de ESTE alumno (importante cuando Administración consulta un expediente)
+  const esDelAlumno = (r) =>
+    r.alumno_id != null
+      ? String(r.alumno_id) === String(alumnoId ?? alumno?.id)
+      : (r.alumno || '').toLowerCase() === (alumno?.nombre || '').toLowerCase();
+
+  const reportesAlumno = alumno ? reportesGuardados.filter(esDelAlumno) : [];
 
   // La base de datos ya entrega solo lo de este alumno
-  const evaluacionesAlumno = alumno ? evaluacionesGuardadas : [];
-  const asistenciasAlumno = alumno ? asistenciasGuardadas : [];
+  const evaluacionesAlumno = alumno ? evaluacionesGuardadas.filter(esDelAlumno) : [];
+  const asistenciasAlumno = alumno ? asistenciasGuardadas.filter(esDelAlumno) : [];
 
   // La base de datos ya entrega solo las insignias de este alumno
-  const insigniasAlumno = alumno ? insigniasGuardadas : [];
+  const insigniasAlumno = alumno ? insigniasGuardadas.filter(esDelAlumno) : [];
 
   const detallePuntos = [
-    ...puntosHistorial.map((ph) => ({
+    ...puntosHistorial.filter(esDelAlumno).map((ph) => ({
       id: `ph-${ph.id}`,
       motivo: ph.motivo || 'Puntos de clase',
       puntos: Number(ph.puntos) || 0,
