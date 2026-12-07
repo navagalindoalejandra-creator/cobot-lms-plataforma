@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { BTN, CARD, Encabezado, INPUT, LABEL, MINI_DEL, MINI_VER, Vacio, confirmar, useToast } from './ui';
 
 const TIPOS = ['Sugerencia', 'Opinión', 'Queja'];
 const ESTADOS = ['Nueva', 'En revisión', 'Atendida'];
+const colorTipo = (t) =>
+  t === 'Queja' ? 'bg-[#FEE2E2] text-[#991B1B]' : t === 'Opinión' ? 'bg-[#EAF1FF] text-[#0041C4]' : 'bg-[#DCFCE7] text-[#166534]';
+const colorEstado = (e) =>
+  e === 'Atendida' ? 'bg-[#DCFCE7] text-[#166534]' : e === 'En revisión' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#E0F2FE] text-[#0057FF]';
 
 export default function Sugerencias({ rol = 'Alumno', alumnoId = null }) {
   const esAdmin = rol === 'Administración';
@@ -10,192 +15,162 @@ export default function Sugerencias({ rol = 'Alumno', alumnoId = null }) {
   const [alumno, setAlumno] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [enviando, setEnviando] = useState(false);
-  const [mensaje, setMensaje] = useState(null);
   const [form, setForm] = useState({ tipo: 'Sugerencia', mensaje: '' });
-
-  const avisar = (tipo, texto) => {
-    setMensaje({ tipo, texto });
-    setTimeout(() => setMensaje(null), 3500);
-  };
+  const [fTipo, setFTipo] = useState('todos');
+  const [fEstado, setFEstado] = useState('todos');
+  const [respuestas, setRespuestas] = useState({});
+  const [notificar, toast] = useToast();
 
   const cargar = async () => {
-    setCargando(true);
-
     if (!esAdmin && alumnoId) {
-      const { data } = await supabase
-        .from('alumnos')
-        .select('id, nombre')
-        .eq('id', alumnoId)
-        .maybeSingle();
+      const { data } = await supabase.from('alumnos').select('id, nombre').eq('id', alumnoId).maybeSingle();
       setAlumno(data);
     }
-
-    let consulta = supabase
-      .from('sugerencias')
-      .select('*')
-      .order('creado_en', { ascending: false });
-    if (!esAdmin) consulta = consulta.eq('alumno_id', String(alumnoId ?? ''));
-
-    const { data, error } = await consulta;
-    if (error) avisar('error', `No se pudo cargar: ${error.message}`);
-    else setLista(data || []);
+    let q = supabase.from('sugerencias').select('*').order('creado_en', { ascending: false });
+    if (!esAdmin) q = q.eq('alumno_id', String(alumnoId ?? ''));
+    const { data, error } = await q;
+    if (error) notificar(`No se pudo cargar: ${error.message}`);
+    else {
+      setLista(data || []);
+      setRespuestas(Object.fromEntries((data || []).map((s) => [s.id, s.respuesta || ''])));
+    }
     setCargando(false);
   };
+  useEffect(() => { cargar(); }, []);
 
-  useEffect(() => {
-    cargar();
-  }, []);
+  const visibles = useMemo(
+    () => lista.filter((s) => (fTipo === 'todos' || s.tipo === fTipo) && (fEstado === 'todos' || s.estado === fEstado)),
+    [lista, fTipo, fEstado]
+  );
 
   const enviar = async (e) => {
     e.preventDefault();
     if (!form.mensaje.trim() || !alumnoId) return;
     setEnviando(true);
     const { error } = await supabase.from('sugerencias').insert([
-      {
-        alumno_id: String(alumnoId),
-        alumno_nombre: alumno?.nombre || null,
-        tipo: form.tipo,
-        mensaje: form.mensaje.trim(),
-      },
+      { alumno_id: String(alumnoId), alumno_nombre: alumno?.nombre || null, tipo: form.tipo, mensaje: form.mensaje.trim() },
     ]);
     setEnviando(false);
-    if (error) {
-      avisar('error', `No se pudo enviar: ${error.message}`);
-      return;
-    }
+    if (error) return notificar(`No se pudo enviar: ${error.message}`);
     setForm({ tipo: 'Sugerencia', mensaje: '' });
-    avisar('ok', 'Gracias, tu mensaje fue enviado a Administración.');
-    await cargar();
+    notificar('Gracias, tu mensaje fue enviado a Administración.');
+    cargar();
   };
 
-  const cambiarEstado = async (id, estado) => {
-    const { error } = await supabase.from('sugerencias').update({ estado }).eq('id', id);
-    if (error) avisar('error', `No se pudo actualizar: ${error.message}`);
-    else setLista((prev) => prev.map((s) => (s.id === id ? { ...s, estado } : s)));
+  const cambiarEstado = async (s, estado) => {
+    const { error } = await supabase.from('sugerencias').update({ estado }).eq('id', s.id);
+    if (error) return notificar(`No se pudo actualizar: ${error.message}`);
+    setLista((p) => p.map((x) => (x.id === s.id ? { ...x, estado } : x)));
   };
 
-  const colorTipo = (t) =>
-    t === 'Queja'
-      ? 'bg-[#FEE2E2] text-[#991B1B]'
-      : t === 'Opinión'
-        ? 'bg-[#EAF1FF] text-[#0041C4]'
-        : 'bg-[#DCFCE7] text-[#166534]';
+  const responder = async (s) => {
+    const texto = (respuestas[s.id] || '').trim();
+    if (!texto) return notificar('Escribe una respuesta primero.', 'error');
+    const { error } = await supabase
+      .from('sugerencias')
+      .update({ respuesta: texto, respondido_en: new Date().toISOString(), estado: 'Atendida' })
+      .eq('id', s.id);
+    if (error) return notificar(`No se pudo guardar la respuesta: ${error.message}`);
+    notificar('Respuesta guardada. El mensaje quedó como Atendida.');
+    cargar();
+  };
+
+  const eliminar = async (s) => {
+    const ok = await confirmar({
+      titulo: '¿Eliminar este mensaje?',
+      mensaje: `${s.tipo} de ${s.alumno_nombre || 'un alumno'}. Esta acción no se puede deshacer.`,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('sugerencias').delete().eq('id', s.id);
+    if (error) return notificar(`No se pudo eliminar: ${error.message}`);
+    notificar('Mensaje eliminado.');
+    cargar();
+  };
 
   return (
     <div className="space-y-6 text-[#0F172A]">
-      <div>
-        <h2 className="text-xl font-semibold">Sugerencias, opiniones y quejas</h2>
-        <p className="mt-1 text-sm text-[#64748B]">
-          {esAdmin
-            ? 'Mensajes enviados por padres, tutores y alumnos.'
-            : 'Cuéntanos cómo mejorar. Tu mensaje llega directamente a Administración.'}
-        </p>
-      </div>
-
-      {mensaje && (
-        <div
-          role="alert"
-          className={`rounded-lg border px-4 py-3 text-sm font-semibold ${
-            mensaje.tipo === 'ok'
-              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
-              : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
-          }`}
-        >
-          {mensaje.texto}
-        </div>
-      )}
+      {toast}
+      <Encabezado
+        titulo="Sugerencias, opiniones y quejas"
+        subtitulo={esAdmin ? 'Lee los mensajes de padres y alumnos, cambia su estado, respóndeles o elimínalos.' : 'Cuéntanos cómo mejorar. Tu mensaje llega directamente a Administración.'}
+      >
+        {esAdmin && (
+          <div className="rounded-xl bg-[#EAF1FF] px-4 py-2 text-sm font-semibold text-[#0041C4]">
+            Nuevas: {lista.filter((s) => s.estado === 'Nueva').length}
+          </div>
+        )}
+      </Encabezado>
 
       {!esAdmin && (
-        <form onSubmit={enviar} className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6">
+        <form onSubmit={enviar} className={`${CARD} space-y-4`}>
           <h3 className="text-base font-semibold">Nuevo mensaje</h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold">Tipo</label>
-              <select
-                value={form.tipo}
-                onChange={(e) => setForm({ ...form, tipo: e.target.value })}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
-              >
-                {TIPOS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
+              <label className={LABEL}>Tipo</label>
+              <select className={INPUT} value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })}>
+                {TIPOS.map((t) => <option key={t}>{t}</option>)}
               </select>
             </div>
             <div className="md:col-span-3">
-              <label className="mb-1 block text-xs font-semibold">Mensaje</label>
-              <textarea
-                rows="3"
-                required
-                value={form.mensaje}
-                onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
-                placeholder="Escribe aquí tu sugerencia, opinión o queja"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
-              />
+              <label className={LABEL}>Mensaje</label>
+              <textarea rows="3" required className={INPUT} value={form.mensaje} onChange={(e) => setForm({ ...form, mensaje: e.target.value })} placeholder="Escribe aquí tu sugerencia, opinión o queja" />
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={enviando || !alumnoId}
-            className="rounded-lg bg-[#0057FF] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0041C4] disabled:opacity-50"
-          >
-            {enviando ? 'Enviando…' : 'Enviar'}
-          </button>
+          <button type="submit" disabled={enviando || !alumnoId} className={BTN}>{enviando ? 'Enviando…' : 'Enviar'}</button>
         </form>
       )}
 
-      <div className="rounded-xl border border-[#E5E9F2] bg-white">
-        <div className="border-b border-[#E5E9F2] px-6 py-3">
-          <h3 className="text-sm font-semibold">
-            {esAdmin ? 'Mensajes recibidos' : 'Mis mensajes'} ({lista.length})
-          </h3>
+      {esAdmin && (
+        <div className="flex flex-wrap gap-2">
+          <select className={`${INPUT} !w-auto`} value={fTipo} onChange={(e) => setFTipo(e.target.value)}>
+            <option value="todos">Todos los tipos</option>
+            {TIPOS.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select className={`${INPUT} !w-auto`} value={fEstado} onChange={(e) => setFEstado(e.target.value)}>
+            <option value="todos">Todos los estados</option>
+            {ESTADOS.map((t) => <option key={t}>{t}</option>)}
+          </select>
         </div>
-        <div className="divide-y divide-[#F1F5F9] px-6">
-          {cargando ? (
-            <p className="py-4 text-sm text-[#64748B]">Cargando…</p>
-          ) : lista.length === 0 ? (
-            <p className="py-4 text-sm text-[#64748B]">Aún no hay mensajes.</p>
-          ) : (
-            lista.map((s) => (
-              <div key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${colorTipo(s.tipo)}`}>
-                      {s.tipo}
-                    </span>
-                    {esAdmin && (
-                      <span className="text-xs font-semibold text-[#334155]">
-                        {s.alumno_nombre || `Alumno #${s.alumno_id}`}
-                      </span>
-                    )}
-                    <span className="text-xs text-[#64748B]">
-                      {new Date(s.creado_en).toLocaleString('es-MX')}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#0F172A]">{s.mensaje}</p>
-                </div>
-                {esAdmin ? (
-                  <select
-                    value={s.estado}
-                    onChange={(e) => cambiarEstado(s.id, e.target.value)}
-                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold"
-                  >
-                    {ESTADOS.map((e) => (
-                      <option key={e} value={e}>
-                        {e}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#334155]">
-                    {s.estado}
-                  </span>
-                )}
+      )}
+
+      <div className={`${CARD} space-y-3`}>
+        <h3 className="text-sm font-semibold">{esAdmin ? 'Mensajes recibidos' : 'Mis mensajes'} ({visibles.length})</h3>
+        {cargando ? <p className="text-sm text-[#64748B]">Cargando…</p> : visibles.length === 0 ? <Vacio>Aún no hay mensajes.</Vacio> : visibles.map((s) => (
+          <div key={s.id} className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${colorTipo(s.tipo)}`}>{s.tipo}</span>
+                {esAdmin && <span className="text-xs font-semibold text-[#334155]">{s.alumno_nombre || `Alumno #${s.alumno_id}`}</span>}
+                <span className="text-xs text-[#64748B]">{new Date(s.creado_en).toLocaleString('es-MX')}</span>
               </div>
-            ))
-          )}
-        </div>
+              {esAdmin ? (
+                <div className="flex items-center gap-1.5">
+                  <select className={`rounded-full px-3 py-1 text-xs font-semibold ${colorEstado(s.estado)}`} value={s.estado} onChange={(e) => cambiarEstado(s, e.target.value)}>
+                    {ESTADOS.map((e) => <option key={e}>{e}</option>)}
+                  </select>
+                  <button type="button" className={MINI_DEL} onClick={() => eliminar(s)}>Eliminar</button>
+                </div>
+              ) : (
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${colorEstado(s.estado)}`}>{s.estado}</span>
+              )}
+            </div>
+            <p className="text-sm">{s.mensaje}</p>
+
+            {esAdmin ? (
+              <div className="space-y-2">
+                <textarea rows="2" className={INPUT} placeholder="Escribe una respuesta para el alumno / tutor…" value={respuestas[s.id] ?? ''} onChange={(e) => setRespuestas({ ...respuestas, [s.id]: e.target.value })} />
+                <button type="button" className={MINI_VER} onClick={() => responder(s)}>{s.respuesta ? 'Actualizar respuesta' : 'Responder y marcar atendida'}</button>
+              </div>
+            ) : (
+              s.respuesta && (
+                <div className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-sm">
+                  <p className="text-xs font-semibold text-[#166534]">Respuesta de Cobot Academy</p>
+                  <p>{s.respuesta}</p>
+                </div>
+              )
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { confirmar, urlSegura } from './ui';
 
 const DIAS_SEMANA = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
 const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -226,15 +227,16 @@ export default function VistaAlumno({
               <button
                 type="button"
                 disabled={procesandoClase}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      dentro24
-                        ? 'Faltan menos de 24 horas. La clase se cancelará y NO podrá reagendarse. ¿Continuar?'
-                        : '¿Cancelar esta clase?'
-                    )
-                  )
-                    gestionarClase(oc, 'cancelar');
+                onClick={async () => {
+                  const ok = await confirmar({
+                    titulo: '¿Cancelar esta clase?',
+                    mensaje: dentro24
+                      ? 'Faltan menos de 24 horas: la clase se cancelará y NO podrá reagendarse.'
+                      : 'Podrás avisar a Cobot Academy si necesitas otra fecha.',
+                    aceptar: 'Sí, cancelar',
+                    cancelar: 'No, volver',
+                  });
+                  if (ok) gestionarClase(oc, 'cancelar');
                 }}
                 className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 font-bold text-[#991B1B] disabled:opacity-50"
               >
@@ -707,7 +709,14 @@ export default function VistaAlumno({
                 </p>
                 <p className="text-xs text-[#334155]">Curso: {m.curso}</p>
                 {m.recurso && (
-                  <p className="text-xs font-semibold text-[#0057FF]">{m.recurso}</p>
+                  <a
+                    href={urlSegura(m.recurso)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block text-xs font-bold text-[#0057FF] underline"
+                  >
+                    Abrir recurso ↗
+                  </a>
                 )}
               </div>
             ))}

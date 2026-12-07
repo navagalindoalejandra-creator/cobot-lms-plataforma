@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { urlSegura } from './ui';
 
 const STORAGE = {
   perfil: 'cobot_lms_profesor_perfil_v1',
@@ -420,7 +421,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
           titulo: formPlaneacion.titulo.trim(),
           mes: formPlaneacion.mes,
           grupo: formPlaneacion.grupo,
-          drive_url: formPlaneacion.driveUrl.trim(),
+          drive_url: urlSegura(formPlaneacion.driveUrl),
           profesor: nombreProf,
         },
       ])
@@ -766,7 +767,7 @@ export default function VistaProfesor({ seccion = 'panel' }) {
                     </p>
                   </div>
                   <a
-                    href={pl.drive_url || 'https://drive.google.com'}
+                    href={urlSegura(pl.drive_url) || 'https://drive.google.com'}
                     target="_blank"
                     rel="noreferrer"
                     className="rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 font-bold text-[#0057FF] hover:bg-[#BAE6FD]"

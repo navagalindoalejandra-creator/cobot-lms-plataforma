@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { confirmar } from './ui';
 import VistaAlumno from './VistaAlumno';
 
 const iniciales = (nombre = '') =>
@@ -110,7 +111,11 @@ export default function Alumnos() {
   };
 
   const eliminar = async (a) => {
-    if (!window.confirm(`¿Eliminar definitivamente a "${a.nombre}"? Esta acción no se puede deshacer.`)) return;
+    const ok = await confirmar({
+      titulo: `¿Eliminar a ${a.nombre}?`,
+      mensaje: 'Se borrará su expediente. Si solo dejó de asistir, mejor usa Desactivar. Esta acción no se puede deshacer.',
+    });
+    if (!ok) return;
     const { error } = await supabase.from('alumnos').delete().eq('id', a.id);
     if (error) return notificar('error', `No se pudo eliminar: ${error.message}`);
     setAlumnos((prev) => prev.filter((x) => x.id !== a.id));

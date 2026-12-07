@@ -6,6 +6,8 @@ import Planeaciones from './components/Planeaciones';
 import VistaProfesor from './components/VistaProfesor';
 import VistaAlumno from './components/VistaAlumno';
 import ModulosExtendidos from './components/ModulosExtendidos';
+import Calendario from './components/Calendario';
+import { ConfirmHost } from './components/ui';
 import ReservaClaseMuestraPublica from './components/ReservaClaseMuestraPublica';
 import PagosModulo from './components/PagosModulo';
 import Sugerencias from './components/Sugerencias';
@@ -467,6 +469,7 @@ export default function App() {
       { id: 'premios-evaluaciones', label: 'Puntos, insignias y eval.' },
       { id: 'reportes-historial', label: 'Reportes e historial' },
       { id: 'planeaciones', label: 'Planeaciones' },
+      { id: 'calendario', label: 'Calendario' },
     ],
     Alumno: [
       { id: 'expediente-alumno', label: 'Mi Expediente' },
@@ -771,6 +774,7 @@ export default function App() {
             (sesion.rol === 'Administración' || sesion.rol === 'Alumno') && (
               <PagosModulo rol={sesion.rol} alumnoId={sesion.alumnoId} />
             )}
+          {sesion.rol === 'Profesor' && menuId === 'calendario' && <Calendario modo="profesor" />}
           {sesion.rol === 'Profesor' && SECCIONES_PROFESOR.includes(menuId) && (
             <VistaProfesor seccion={menuId} />
           )}
@@ -782,6 +786,7 @@ export default function App() {
           )}
         </div>
       </main>
+      <ConfirmHost />
     </div>
   );
 }

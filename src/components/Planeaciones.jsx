@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { confirmar, urlSegura } from './ui';
 
 const mesActual = () => new Date().toISOString().slice(0, 7);
 
@@ -57,15 +58,15 @@ export default function Planeaciones({ rol = 'Profesor' }) {
   const guardar = async (e) => {
     e.preventDefault();
     if (!form.titulo.trim()) return notificar('error', 'El título es obligatorio.');
-    if (!/^https?:\/\//i.test(form.drive_url.trim()))
-      return notificar('error', 'Pega el enlace completo de Google Drive (debe empezar con https://).');
+    if (!form.drive_url.trim() || !urlSegura(form.drive_url).includes('.'))
+      return notificar('error', 'Pega el enlace de Google Drive de la planeación.');
 
     setGuardando(true);
     const fila = {
       titulo: form.titulo.trim(),
       mes: form.mes,
       grupo: form.grupo || null,
-      drive_url: form.drive_url.trim(),
+      drive_url: urlSegura(form.drive_url),
       notas: form.notas.trim() || null,
     };
     let error;
@@ -95,7 +96,11 @@ export default function Planeaciones({ rol = 'Profesor' }) {
   };
 
   const eliminar = async (p) => {
-    if (!window.confirm(`¿Eliminar la planeación "${p.titulo}"?`)) return;
+    const ok = await confirmar({
+      titulo: `¿Eliminar la planeación "${p.titulo}"?`,
+      mensaje: 'Solo se quita de la plataforma; el archivo en Google Drive no se borra.',
+    });
+    if (!ok) return;
     const { error } = await supabase.from('planeaciones').delete().eq('id', p.id);
     if (error) return notificar('error', `No se pudo eliminar: ${error.message}`);
     notificar('ok', 'Planeación eliminada.');
@@ -234,7 +239,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
             </div>
             <div className="flex flex-wrap gap-2">
               <a
-                href={p.drive_url}
+                href={urlSegura(p.drive_url)}
                 target="_blank"
                 rel="noreferrer"
                 className="rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 text-xs font-bold text-[#0057FF] hover:bg-[#BAE6FD]"

@@ -1,314 +1,275 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { BTN, BTN_SEC, CARD, Encabezado, INPUT, LABEL, MINI_DEL, MINI_EDIT, Vacio, confirmar, useToast } from './ui';
+
+const METODOS = {
+  Transferencia: {
+    icono: '🏦',
+    descripcion: 'SPEI / cuenta Cobot Academy',
+    refLabel: 'Clave de rastreo *',
+    campos: [
+      { k: 'banco', label: 'Banco de origen', ph: 'Ej. BBVA' },
+      { k: 'titular', label: 'Nombre del titular', ph: 'Quien hizo la transferencia' },
+    ],
+  },
+  Efectivo: {
+    icono: '💵',
+    descripcion: 'Pago directo en recepción / caja',
+    refLabel: 'Folio de recibo',
+    campos: [
+      { k: 'recibio', label: 'Recibió el pago', ph: 'Nombre de quien cobró' },
+      { k: 'cambio', label: 'Observación (cambio, etc.)', ph: 'Opcional' },
+    ],
+  },
+  Tarjeta: {
+    icono: '💳',
+    descripcion: 'Débito o crédito',
+    refLabel: 'Número de autorización *',
+    campos: [
+      { k: 'tipo', label: 'Tipo de tarjeta', opciones: ['Débito', 'Crédito'] },
+      { k: 'ultimos4', label: 'Últimos 4 dígitos', ph: '1234', max: 4 },
+    ],
+  },
+};
+const ESTADOS = ['Pagado', 'Pendiente', 'Atrasado'];
+const COLOR = { Pagado: 'bg-[#DCFCE7] text-[#166534]', Atrasado: 'bg-[#FEE2E2] text-[#991B1B]', Pendiente: 'bg-[#FEF3C7] text-[#92400E]' };
+const CONCEPTOS = ['Mensualidad / Colegiatura', 'Inscripción', 'Kit / Material', 'Otro'];
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const formVacio = () => ({ alumno: '', tutor: '', metodo: 'Transferencia', concepto: CONCEPTOS[0], monto: '', referencia: '', fecha: hoyISO(), estado: 'Pagado', extra: {} });
+const leerDetalle = (t) => { try { return t ? JSON.parse(t) : {}; } catch { return {}; } };
 
 export default function PagosModulo({ rol = 'Administración', alumnoId = null }) {
+  const esAdmin = rol === 'Administración';
   const [alumnos, setAlumnos] = useState([]);
   const [pagos, setPagos] = useState([]);
-  const [aviso, setAviso] = useState(null);
-  const [formPago, setFormPago] = useState({
-    alumno: 'Alejandra Nava Galindo',
-    tutor: '',
-    concepto: 'Mensualidad / Colegiatura',
-    monto: '',
-    metodo: 'Transferencia',
-    referencia: '',
-    fecha: new Date().toISOString().slice(0, 10),
-    estado: rol === 'Administración' ? 'Pagado' : 'Pendiente de validación',
-  });
+  const [form, setForm] = useState(formVacio());
+  const [editId, setEditId] = useState(null);
+  const [fEstado, setFEstado] = useState('todos');
+  const [fMetodo, setFMetodo] = useState('todos');
+  const [busca, setBusca] = useState('');
+  const [notificar, toast] = useToast();
 
-  useEffect(() => {
-    const cargarAlumnos = async () => {
-      let consulta = supabase
-        .from('alumnos')
-        .select('id, nombre, grupo')
-        .order('nombre', { ascending: true });
-      if (rol === 'Alumno') consulta = consulta.eq('id', alumnoId ?? -1);
-      const { data } = await consulta;
-      const lista = data || [];
-      setAlumnos(lista);
-      if (lista.length > 0) {
-        setFormPago((prev) => ({ ...prev, alumno: prev.alumno || lista[0].nombre }));
-      }
-    };
-    cargarAlumnos();
-    supabase
-      .from('pagos_alumno')
-      .select('*')
-      .order('id', { ascending: false })
-      .then(({ data }) => setPagos(data || []));
-  }, []);
-
-  const notificar = (msg) => {
-    setAviso(msg);
-    setTimeout(() => setAviso(null), 3200);
+  const cargar = async () => {
+    let q = supabase.from('alumnos').select('id, nombre').order('nombre');
+    if (!esAdmin) q = q.eq('id', alumnoId ?? -1);
+    const [a, p] = await Promise.all([q, supabase.from('pagos_alumno').select('*').order('id', { ascending: false })]);
+    setAlumnos(a.data || []);
+    setPagos(p.data || []);
   };
+  useEffect(() => { cargar(); }, []);
 
-  const registrarPago = async (e) => {
+  const visibles = useMemo(() => {
+    const t = busca.trim().toLowerCase();
+    return pagos.filter(
+      (p) => (fEstado === 'todos' || p.estado === fEstado) && (fMetodo === 'todos' || p.metodo === fMetodo) &&
+        (!t || (p.alumno || '').toLowerCase().includes(t) || (p.tutor || '').toLowerCase().includes(t))
+    );
+  }, [pagos, fEstado, fMetodo, busca]);
+
+  const total = (est) => pagos.filter((p) => p.estado === est).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+  const dinero = (n) => `$${Number(n).toLocaleString('es-MX')}`;
+  const M = METODOS[form.metodo];
+
+  const guardar = async (e) => {
     e.preventDefault();
-    if (!formPago.alumno.trim() || !formPago.monto) return;
-
-    const alum = alumnos.find((a) => a.nombre === formPago.alumno.trim());
-    const nuevo = {
-      alumno_id: alum ? String(alum.id) : null,
-      alumno: formPago.alumno.trim(),
-      tutor: formPago.tutor.trim() || 'Administración',
-      concepto: formPago.concepto.trim() || 'Colegiatura',
-      monto: Number(formPago.monto) || 0,
-      metodo: formPago.metodo,
-      referencia:
-        formPago.referencia.trim() ||
-        (formPago.metodo === 'Efectivo' ? 'CAJA-COBOT' : `REF-${Date.now().toString().slice(-5)}`),
-      fecha: formPago.fecha,
-      estado: formPago.estado,
+    const alum = alumnos.find((a) => String(a.id) === String(form.alumno));
+    if (!alum) return notificar('Selecciona un alumno.', 'error');
+    if (!(Number(form.monto) > 0)) return notificar('Captura un monto mayor a 0.', 'error');
+    if (form.metodo !== 'Efectivo' && !form.referencia.trim()) {
+      return notificar(`Falta: ${M.refLabel.replace(' *', '')}.`, 'error');
+    }
+    const fila = {
+      alumno_id: String(alum.id), alumno: alum.nombre, tutor: form.tutor.trim() || 'Administración',
+      concepto: form.concepto, monto: Number(form.monto), metodo: form.metodo,
+      referencia: form.referencia.trim() || (form.metodo === 'Efectivo' ? `CAJA-${Date.now().toString().slice(-5)}` : ''),
+      fecha: form.fecha, estado: form.estado, detalle: JSON.stringify(form.extra),
     };
-
-    const { data, error } = await supabase.from('pagos_alumno').insert([nuevo]).select().single();
-    if (error) {
-      notificar(`No se pudo registrar el pago: ${error.message}`);
-      return;
-    }
-    setPagos((prev) => [data, ...prev]);
-    setFormPago((prev) => ({ ...prev, monto: '', referencia: '', tutor: '' }));
-    notificar(`Pago por ${data.metodo} registrado.`);
+    const { error } =
+      editId !== null
+        ? await supabase.from('pagos_alumno').update(fila).eq('id', editId)
+        : await supabase.from('pagos_alumno').insert([fila]);
+    if (error) return notificar(`No se pudo guardar el pago: ${error.message}`);
+    notificar(editId !== null ? 'Pago actualizado.' : `Pago por ${form.metodo} registrado.`);
+    setEditId(null);
+    setForm({ ...formVacio(), metodo: form.metodo });
+    cargar();
   };
 
-  const cambiarEstadoPago = async (id, nuevoEstado) => {
-    const { error } = await supabase.from('pagos_alumno').update({ estado: nuevoEstado }).eq('id', id);
-    if (error) {
-      notificar(`No se pudo actualizar: ${error.message}`);
-      return;
-    }
-    setPagos((prev) => prev.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p)));
-    notificar(`Estado del pago actualizado a "${nuevoEstado}".`);
+  const editar = (p) => {
+    const al = alumnos.find((a) => String(a.id) === String(p.alumno_id));
+    setEditId(p.id);
+    setForm({
+      alumno: al ? String(al.id) : '', tutor: p.tutor === 'Administración' ? '' : p.tutor || '', metodo: p.metodo || 'Transferencia',
+      concepto: p.concepto || CONCEPTOS[0], monto: String(p.monto ?? ''), referencia: p.referencia || '',
+      fecha: p.fecha || hoyISO(), estado: p.estado || 'Pagado', extra: leerDetalle(p.detalle),
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Para el alumno, la base de datos ya entrega solo sus pagos
-  const pagosVisibles = pagos;
+  const cambiarEstado = async (p, estado) => {
+    const { error } = await supabase.from('pagos_alumno').update({ estado }).eq('id', p.id);
+    if (error) return notificar(`No se pudo actualizar: ${error.message}`);
+    setPagos((x) => x.map((y) => (y.id === p.id ? { ...y, estado } : y)));
+  };
 
-  const totalPagado = pagosVisibles
-    .filter((p) => p.estado === 'Pagado')
-    .reduce((acc, p) => acc + (Number(p.monto) || 0), 0);
+  const eliminar = async (p) => {
+    const ok = await confirmar({
+      titulo: '¿Eliminar este pago?',
+      mensaje: `${p.alumno} · ${dinero(p.monto)} MXN · ${p.metodo}. Dejará de aparecer en el historial del alumno y del tutor.`,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('pagos_alumno').delete().eq('id', p.id);
+    if (error) return notificar(`No se pudo eliminar: ${error.message}`);
+    if (editId === p.id) { setEditId(null); setForm(formVacio()); }
+    notificar('Pago eliminado.');
+    cargar();
+  };
 
   return (
-    <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
-      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 ">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="rounded-full border border-[#E5E9F2] bg-[#F0F9FF] px-3 py-1 text-xs font-bold text-[#0057FF]">
-            Total validado: ${totalPagado.toLocaleString('es-MX')} MXN
-          </span>
-        </div>
+    <div className="space-y-6 text-[#0F172A]">
+      {toast}
+      <Encabezado
+        titulo="Pagos"
+        subtitulo={esAdmin ? 'Registra los pagos por transferencia, efectivo o tarjeta. Los padres solo consultan su historial.' : 'Consulta el historial de pagos y su estado (pagado, pendiente o atrasado).'}
+      />
 
-        <h2 style={{ color: '#0F172A' }} className="mt-3 text-xl font-semibold text-[#0F172A]">
-          Pagos · Transferencia, Efectivo y Tarjeta
-        </h2>
-        <p className="mt-1 text-sm font-medium text-[#334155]">
-          {rol === 'Administración'
-            ? 'Registra, consulta y valida pagos realizados por transferencia, efectivo o tarjeta.'
-            : 'Consulta el historial de pagos, el comprobante o folio y el estado de cada pago (al corriente, pendiente o atrasado).'}
-        </p>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
-            <p className="font-extrabold text-[#0057FF]">Transferencia</p>
-            <p className="mt-0.5 text-[#334155]">SPEI / Cuenta Cobot Academy · Clave o folio</p>
-          </div>
-          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
-            <p className="font-extrabold text-[#0057FF]">Efectivo</p>
-            <p className="mt-0.5 text-[#334155]">Pago directo en recepción / caja de Cobot</p>
-          </div>
-          <div className="rounded-xl border border-[#E5E9F2] bg-[#F0F9FF] p-3.5 text-xs">
-            <p className="font-extrabold text-[#0057FF]">Tarjeta</p>
-            <p className="mt-0.5 text-[#334155]">Débito o crédito · Comprobante o autorización</p>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Pagado</p><p className="text-xl font-bold text-[#166534]">{dinero(total('Pagado'))}</p></div>
+        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Pendiente</p><p className="text-xl font-bold text-[#92400E]">{dinero(total('Pendiente'))}</p></div>
+        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Atrasado</p><p className="text-xl font-bold text-[#991B1B]">{dinero(total('Atrasado'))}</p></div>
       </div>
 
-      {aviso && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-bold text-[#166534] shadow-lg">
-          {aviso}
-        </div>
+      {esAdmin && (
+        <form onSubmit={guardar} className={`${CARD} space-y-4`}>
+          <h3 className="text-base font-semibold">{editId !== null ? 'Editar pago' : 'Registrar pago'}</h3>
+
+          <div>
+            <label className={LABEL}>1. ¿Cómo pagó?</label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {Object.entries(METODOS).map(([nombre, m]) => {
+                const on = form.metodo === nombre;
+                return (
+                  <button
+                    key={nombre}
+                    type="button"
+                    onClick={() => setForm({ ...form, metodo: nombre, extra: {}, referencia: '' })}
+                    className={`rounded-xl border-2 p-3.5 text-left transition ${on ? 'border-[#0057FF] bg-[#EAF1FF] shadow' : 'border-[#E2E8F0] bg-white hover:border-[#93C5FD]'}`}
+                  >
+                    <p className="text-lg">{m.icono}</p>
+                    <p className={`font-bold ${on ? 'text-[#0057FF]' : ''}`}>{nombre}</p>
+                    <p className="text-xs text-[#475569]">{m.descripcion}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL}>2. Datos generales</label>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className={LABEL}>Alumno *</label>
+                <select className={INPUT} required value={form.alumno} onChange={(e) => setForm({ ...form, alumno: e.target.value })}>
+                  <option value="">Selecciona</option>
+                  {alumnos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL}>Papá / Tutor</label>
+                <input className={INPUT} value={form.tutor} onChange={(e) => setForm({ ...form, tutor: e.target.value })} placeholder="Quien paga" />
+              </div>
+              <div>
+                <label className={LABEL}>Concepto</label>
+                <select className={INPUT} value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })}>
+                  {[...new Set([form.concepto, ...CONCEPTOS])].map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL}>Monto (MXN) *</label>
+                <input type="number" min="1" step="0.01" required className={INPUT} value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} placeholder="Ej. 850" />
+              </div>
+              <div>
+                <label className={LABEL}>Fecha de pago</label>
+                <input type="date" className={INPUT} value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
+              </div>
+              <div>
+                <label className={LABEL}>Estado</label>
+                <select className={INPUT} value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}>
+                  {ESTADOS.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL}>3. Datos de {form.metodo.toLowerCase()}</label>
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#BFDBFE] bg-[#F0F9FF] p-4 md:grid-cols-3">
+              <div>
+                <label className={LABEL}>{M.refLabel}</label>
+                <input className={INPUT} value={form.referencia} onChange={(e) => setForm({ ...form, referencia: e.target.value })} placeholder={form.metodo === 'Efectivo' ? 'Opcional (se genera solo)' : ''} />
+              </div>
+              {M.campos.map((c) => (
+                <div key={c.k}>
+                  <label className={LABEL}>{c.label}</label>
+                  {c.opciones ? (
+                    <select className={INPUT} value={form.extra[c.k] || c.opciones[0]} onChange={(e) => setForm({ ...form, extra: { ...form.extra, [c.k]: e.target.value } })}>
+                      {c.opciones.map((o) => <option key={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className={INPUT} maxLength={c.max} value={form.extra[c.k] || ''} placeholder={c.ph} onChange={(e) => setForm({ ...form, extra: { ...form.extra, [c.k]: e.target.value } })} />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button type="submit" className={BTN}>{editId !== null ? 'Guardar cambios' : `Guardar pago (${form.metodo})`}</button>
+            {editId !== null && <button type="button" className={BTN_SEC} onClick={() => { setEditId(null); setForm(formVacio()); }}>Cancelar edición</button>}
+          </div>
+        </form>
       )}
 
-      {rol === 'Administración' && (
-      <form
-        onSubmit={registrarPago}
-        className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4"
-      >
-        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-          Registrar Pago
-        </h3>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Alumno *</label>
-            {alumnos.length > 0 ? (
-              <select
-                value={formPago.alumno}
-                onChange={(e) => setFormPago({ ...formPago, alumno: e.target.value })}
-                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                {alumnos.map((a) => (
-                  <option key={a.id} value={a.nombre}>
-                    {a.nombre}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="text"
-                required
-                value={formPago.alumno}
-                onChange={(e) => setFormPago({ ...formPago, alumno: e.target.value })}
-                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              />
-            )}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Papá / Tutor</label>
-            <input
-              type="text"
-              value={formPago.tutor}
-              onChange={(e) => setFormPago({ ...formPago, tutor: e.target.value })}
-              placeholder="Nombre del padre o tutor"
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Método de pago</label>
-            <select
-              value={formPago.metodo}
-              onChange={(e) => setFormPago({ ...formPago, metodo: e.target.value })}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#0F172A]"
-            >
-              <option value="Transferencia">Transferencia</option>
-              <option value="Efectivo">Efectivo</option>
-              <option value="Tarjeta">Tarjeta</option>
+      <div className={`${CARD} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-semibold">Historial de pagos ({visibles.length})</h3>
+          <div className="flex flex-wrap gap-2">
+            {esAdmin && <input className={`${INPUT} !w-48`} placeholder="Buscar alumno…" value={busca} onChange={(e) => setBusca(e.target.value)} />}
+            <select className={`${INPUT} !w-auto`} value={fMetodo} onChange={(e) => setFMetodo(e.target.value)}>
+              <option value="todos">Todos los métodos</option>
+              {Object.keys(METODOS).map((m) => <option key={m}>{m}</option>)}
+            </select>
+            <select className={`${INPUT} !w-auto`} value={fEstado} onChange={(e) => setFEstado(e.target.value)}>
+              <option value="todos">Todos los estados</option>
+              {ESTADOS.map((s) => <option key={s}>{s}</option>)}
             </select>
           </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Monto (MXN) *</label>
-            <input
-              type="number"
-              min="1"
-              step="0.01"
-              required
-              value={formPago.monto}
-              onChange={(e) => setFormPago({ ...formPago, monto: e.target.value })}
-              placeholder="Ej. 850"
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Concepto</label>
-            <input
-              type="text"
-              value={formPago.concepto}
-              onChange={(e) => setFormPago({ ...formPago, concepto: e.target.value })}
-              placeholder="Mensualidad, kit, inscripción..."
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">
-              Folio / Referencia / Últimos 4 dígitos
-            </label>
-            <input
-              type="text"
-              value={formPago.referencia}
-              onChange={(e) => setFormPago({ ...formPago, referencia: e.target.value })}
-              placeholder="Opcional si es efectivo"
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#0F172A]">Fecha</label>
-            <input
-              type="date"
-              value={formPago.fecha}
-              onChange={(e) => setFormPago({ ...formPago, fecha: e.target.value })}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-            />
-          </div>
-
-          {rol === 'Administración' && (
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[#0F172A]">Estado</label>
-              <select
-                value={formPago.estado}
-                onChange={(e) => setFormPago({ ...formPago, estado: e.target.value })}
-                className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A]"
-              >
-                <option value="Pagado">Pagado</option>
-                <option value="Pendiente">Pendiente</option>
-<option value="Atrasado">Atrasado</option>
-              </select>
-            </div>
-          )}
         </div>
-
-        <button
-          type="submit"
-          className="rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#0041C4]"
-        >
-          Guardar pago ({formPago.metodo})
-        </button>
-      </form>
-      )}
-
-      <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
-        <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-          Historial de Pagos ({pagosVisibles.length})
-        </h3>
-        {pagosVisibles.map((p) => (
-          <div
-            key={p.id}
-            className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:flex-row sm:items-center"
-          >
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold text-[#0F172A]">
-                {p.alumno} · <span className="text-[#0057FF]">${Number(p.monto).toLocaleString('es-MX')} MXN</span>
-              </p>
-              <p className="text-[#334155]">
-                Método: <span className="font-bold text-[#0F172A]">{p.metodo}</span> · Concepto:{' '}
-                {p.concepto} · Tutor: {p.tutor}
-              </p>
-              <p className="text-[#475569]">
-                Fecha: {p.fecha} · Referencia: {p.referencia}
-              </p>
+        {visibles.length === 0 && <Vacio>No hay pagos para mostrar.</Vacio>}
+        {visibles.map((p) => {
+          const d = leerDetalle(p.detalle);
+          const extras = Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(' · ');
+          return (
+            <div key={p.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:flex-row sm:items-center">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold">{p.alumno} · <span className="text-[#0057FF]">{dinero(p.monto)} MXN</span></p>
+                <p className="text-[#334155]">{METODOS[p.metodo]?.icono} <b>{p.metodo}</b> · {p.concepto} · Tutor: {p.tutor}</p>
+                <p className="text-[#475569]">Fecha: {p.fecha} · Ref: {p.referencia || '—'}{extras ? ` · ${extras}` : ''}</p>
+              </div>
+              {esAdmin ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select className={`rounded-full px-3 py-1.5 text-xs font-bold ${COLOR[p.estado] || COLOR.Pendiente}`} value={p.estado} onChange={(e) => cambiarEstado(p, e.target.value)}>
+                    {ESTADOS.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                  <button type="button" className={MINI_EDIT} onClick={() => editar(p)}>Editar</button>
+                  <button type="button" className={MINI_DEL} onClick={() => eliminar(p)}>Eliminar</button>
+                </div>
+              ) : (
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${COLOR[p.estado] || COLOR.Pendiente}`}>{p.estado}</span>
+              )}
             </div>
-
-            {rol === 'Administración' ? (
-              <select
-                value={p.estado}
-                onChange={(e) => cambiarEstadoPago(p.id, e.target.value)}
-                className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-bold text-[#0F172A]"
-              >
-                <option value="Pagado">Pagado</option>
-                <option value="Pendiente">Pendiente</option>
-<option value="Atrasado">Atrasado</option>
-                
-              </select>
-            ) : (
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  p.estado === 'Pagado'
-                    ? 'bg-[#DCFCE7] text-[#166534]'
-                    : p.estado === 'Atrasado'
-                      ? 'bg-[#FEE2E2] text-[#991B1B]'
-                      : 'bg-[#FEF3C7] text-[#92400E]'
-                }`}
-              >
-                {p.estado}
-              </span>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
