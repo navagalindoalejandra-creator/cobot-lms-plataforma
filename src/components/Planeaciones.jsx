@@ -35,7 +35,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
     setCargando(true);
     const [{ data: pl, error }, { data: gr }] = await Promise.all([
       supabase.from('planeaciones').select('*').order('mes', { ascending: false }).order('id', { ascending: false }),
-      supabase.from('grupos_clase').select('id, nombre').order('nombre'),
+      supabase.from('grupos_clase').select('id, nombre, profesor').order('nombre'),
     ]);
     if (error) notificar('error', `No se pudieron cargar las planeaciones: ${error.message}`);
     setLista(pl || []);
@@ -48,8 +48,11 @@ export default function Planeaciones({ rol = 'Profesor' }) {
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data?.user?.id;
       if (!uid) return;
+      const correo = (data.user.email || '').toLowerCase();
+      const { data: profs } = await supabase.from('profesores').select('nombre, email');
+      const reg = (profs || []).find((x) => (x.email || '').toLowerCase() === correo);
       const { data: perfil } = await supabase.from('perfiles').select('nombre').eq('id', uid).maybeSingle();
-      setMiNombre(perfil?.nombre || data.user.email || '');
+      setMiNombre(reg?.nombre || perfil?.nombre || data.user.email || '');
     });
   }, []);
 
@@ -111,13 +114,14 @@ export default function Planeaciones({ rol = 'Profesor' }) {
     const t = busqueda.toLowerCase();
     return lista.filter(
       (p) =>
+        (esAdmin || !miNombre || p.profesor === miNombre) &&
         (!filtroMes || p.mes === filtroMes) &&
         (!t ||
           (p.titulo || '').toLowerCase().includes(t) ||
           (p.grupo || '').toLowerCase().includes(t) ||
           (p.profesor || '').toLowerCase().includes(t))
     );
-  }, [lista, busqueda, filtroMes]);
+  }, [lista, busqueda, filtroMes, miNombre, esAdmin]);
 
   const meses = useMemo(() => [...new Set(lista.map((p) => p.mes).filter(Boolean))].sort().reverse(), [lista]);
 
@@ -164,7 +168,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
             <label className="mb-1 block text-xs font-semibold">Grupo</label>
             <select className={campo} value={form.grupo} onChange={set('grupo')}>
               <option value="">General</option>
-              {grupos.map((g) => (
+              {grupos.filter((g) => esAdmin || !miNombre || g.profesor === miNombre).map((g) => (
                 <option key={g.id} value={g.nombre}>{g.nombre}</option>
               ))}
             </select>
