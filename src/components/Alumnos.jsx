@@ -8,6 +8,7 @@ const iniciales = (nombre = '') =>
 
 const formVacio = () => ({
   nombre: '',
+  fecha_nacimiento: '',
   grupo: '',
   nivel: 'Básico',
   asistencia: 100,
@@ -40,7 +41,7 @@ export default function Alumnos() {
     const [{ data, error }, { data: gr }] = await Promise.all([
       supabase
         .from('alumnos')
-        .select('id, nombre, grupo, nivel, asistencia, puntos, progreso, estado')
+        .select('id, nombre, fecha_nacimiento, grupo, nivel, asistencia, puntos, progreso, estado')
         .order('nombre', { ascending: true }),
       supabase.from('grupos_clase').select('id, nombre').order('nombre'),
     ]);
@@ -62,6 +63,7 @@ export default function Alumnos() {
     setGuardando(true);
     const fila = {
       nombre: form.nombre.trim(),
+      fecha_nacimiento: form.fecha_nacimiento || null,
       grupo: form.grupo.trim() || 'General',
       nivel: form.nivel,
       asistencia: Number(form.asistencia) || 0,
@@ -85,6 +87,7 @@ export default function Alumnos() {
     setEditandoId(a.id);
     setForm({
       nombre: a.nombre || '',
+      fecha_nacimiento: a.fecha_nacimiento || '',
       grupo: a.grupo === 'General' ? '' : a.grupo || '',
       nivel: a.nivel || 'Básico',
       asistencia: a.asistencia ?? 0,
@@ -197,6 +200,10 @@ export default function Alumnos() {
           <div className="lg:col-span-2">
             <label className={etiqueta}>Nombre completo *</label>
             <input className={campo} required value={form.nombre} onChange={set('nombre')} placeholder="Ej. Sofía Morales Pérez" />
+          </div>
+          <div>
+            <label className={etiqueta}>Fecha de nacimiento</label>
+            <input type="date" className={campo} value={form.fecha_nacimiento} max={new Date().toISOString().slice(0, 10)} onChange={set('fecha_nacimiento')} />
           </div>
           <div>
             <label className={etiqueta}>Grupo asignado</label>

@@ -33,17 +33,6 @@ const proximasClases = (horarios) => {
   return lista.sort((a, b) => a.inicio - b.inicio);
 };
 
-const leerLista = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 export default function VistaAlumno({
   seccion = 'expediente-alumno',
   alumnoId = null,
@@ -60,10 +49,14 @@ export default function VistaAlumno({
   const [procesandoClase, setProcesandoClase] = useState(false);
   const [mensajeClase, setMensajeClase] = useState(null);
 
-  const modulosGuardados = leerLista('cobot_lms_modulos_v2', [
-    { id: 1, curso: 'Robótica ZMROBO', titulo: 'Módulo 1: Ensamble y motores', orden: 1 },
-    { id: 2, curso: 'Robótica ZMROBO', titulo: 'Módulo 2: Sensores y lógica', orden: 2 },
-  ]);
+  const [cursosDB, setCursosDB] = useState([]);
+  const [modulosDB, setModulosDB] = useState([]);
+  const [gruposDB, setGruposDB] = useState([]);
+  useEffect(() => {
+    supabase.from('cursos').select('*').then(({ data }) => setCursosDB(data || []));
+    supabase.from('modulos').select('*').order('orden').then(({ data }) => setModulosDB(data || []));
+    supabase.from('grupos_clase').select('*').then(({ data }) => setGruposDB(data || []));
+  }, []);
   const [reportesGuardados, setReportesGuardados] = useState([]);
   useEffect(() => {
     supabase
@@ -181,11 +174,15 @@ export default function VistaAlumno({
     cargarAgenda();
   };
 
-  const clasesAlumno = proximasClases(
-    horariosGuardados.some((h) => h.referencia === alumno?.grupo)
-      ? horariosGuardados.filter((h) => h.referencia === alumno?.grupo)
-      : horariosGuardados
-  );
+  // Grupo real del alumno: el grupo que lo tiene en su lista (o el campo "grupo" como respaldo)
+  const grupoReal =
+    gruposDB.find((g) => (g.alumnos || []).includes(alumno?.nombre)) ||
+    gruposDB.find((g) => g.nombre === alumno?.grupo) ||
+    null;
+  const nombreGrupo = grupoReal?.nombre || alumno?.grupo || 'Sin grupo';
+  const cursoReal = cursosDB.find((c) => c.nombre === grupoReal?.curso) || null;
+
+  const clasesAlumno = proximasClases(horariosGuardados.filter((h) => h.referencia === nombreGrupo));
 
   const tarjetaClase = (oc) => {
     const clave = `${oc.horario.id}|${oc.fecha}`;
@@ -289,10 +286,15 @@ export default function VistaAlumno({
     : Math.max(1, ranking.findIndex((r) => r.es_mio) + 1);
 
   const progresoGeneral = Number(alumno?.progreso) || 0;
-  const modulosOrdenados = [...modulosGuardados].sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  const modulosOrdenados = cursoReal
+    ? modulosDB
+        .filter((m) => Number(m.curso_id) === Number(cursoReal.id))
+        .sort((a, b) => (a.orden || 0) - (b.orden || 0))
+        .map((m) => ({ id: m.id, titulo: m.nombre, descripcion: m.descripcion, curso: cursoReal.nombre, orden: m.orden }))
+    : [];
   const totalModulos = Math.max(1, modulosOrdenados.length);
 
-  const modulosConDetalle = modulosOrdenados.map((mod, idx) => {
+  const modulosBase = modulosOrdenados.map((mod, idx) => {
     const inicioTramo = (idx / totalModulos) * 100;
     const finTramo = ((idx + 1) / totalModulos) * 100;
     const pct = Math.min(
@@ -303,14 +305,21 @@ export default function VistaAlumno({
     return { ...mod, pct, estatus };
   });
 
+  const modulosConDetalle = (() => {
+    const lista = modulosBase.map((m) => ({ ...m }));
+    const i = lista.findIndex((m) => m.estatus !== 'Completado');
+    if (i >= 0 && lista[i].estatus === 'Pendiente') lista[i].estatus = 'En curso';
+    return lista;
+  })();
+
   const moduloActual =
     modulosConDetalle.find((m) => m.estatus === 'En curso') ||
     modulosConDetalle.find((m) => m.estatus === 'Pendiente') ||
     modulosConDetalle[modulosConDetalle.length - 1] || {
-      titulo: 'Módulo 1: Fundamentos',
-      curso: 'Robótica',
+      titulo: 'Sin módulos registrados',
+      curso: cursoReal?.nombre || '',
       pct: progresoGeneral,
-      estatus: 'En curso',
+      estatus: 'Pendiente',
     };
 
   const modulosCompletados = modulosConDetalle.filter((m) => m.estatus === 'Completado');
@@ -343,6 +352,15 @@ export default function VistaAlumno({
       puntos: Number(ins.puntos) || 0,
     })),
   ];
+
+  const edadTexto = (() => {
+    if (!alumno?.fecha_nacimiento) return alumno?.edad ? `${alumno.edad} años` : 'No especificada';
+    const n = new Date(`${alumno.fecha_nacimiento}T00:00:00`);
+    const h = new Date();
+    let e = h.getFullYear() - n.getFullYear();
+    if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) e--;
+    return `${n.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })} (${e} años)`;
+  })();
 
   const matriculaInterna = alumno
     ? `CB-${String(alumno.id).slice(0, 6).toUpperCase()}`
@@ -399,7 +417,7 @@ export default function VistaAlumno({
                     <span className="font-bold text-[#0F172A]">{matriculaInterna}</span> · Fecha
                     nac. / Edad:{' '}
                     <span className="font-bold text-[#0F172A]">
-                      {alumno?.fecha_nacimiento || alumno?.edad || 'No especificada'}
+                      {edadTexto}
                     </span>
                   </p>
                 </div>
@@ -413,9 +431,13 @@ export default function VistaAlumno({
                   Cuenta (Creada y gestionada por Administración)
                 </p>
                 <p className="text-sm font-semibold text-[#0F172A]">Usuario: {usuarioCuenta}</p>
-                <p className="text-xs font-bold text-[#166534]">
+                <p className="text-sm font-semibold text-[#0F172A]">Contraseña: ••••••••</p>
+                <p className={`text-xs font-bold ${(alumno?.estado || 'Activo').toLowerCase() === 'activo' ? 'text-[#166534]' : 'text-[#991B1B]'}`}>
                   Estado de cuenta: {(alumno?.estado || 'Activo').toUpperCase()}
                 </p>
+                {!soloLectura && (
+                  <p className="text-[11px] text-[#64748B]">¿Olvidaste tu contraseña? Usa “Olvidé mi contraseña” al iniciar sesión o pide ayuda a Administración.</p>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
@@ -423,8 +445,8 @@ export default function VistaAlumno({
                   Curso Inscrito y Módulo Actual
                 </p>
                 <p className="text-sm font-semibold text-[#0F172A]">
-                  Rama: Robótica / Tecnología · Curso: {alumno?.grupo || 'Robótica ZMROBO'} · Nivel:{' '}
-                  {alumno?.nivel || 'Básico'} · Grupo: {alumno?.grupo || 'General'}
+                  Rama: {cursoReal?.rama || 'Por asignar'} · Curso: {grupoReal?.curso || 'Por asignar'} · Nivel:{' '}
+                  {alumno?.nivel || cursoReal?.nivel || 'Básico'} · Grupo: {nombreGrupo}
                 </p>
                 <p className="text-xs font-bold text-[#0057FF]">
                   Módulo en curso: {moduloActual.titulo}
@@ -471,6 +493,11 @@ export default function VistaAlumno({
                 Progreso por Módulo e Historial Académico
               </h3>
               <div className="space-y-3">
+                {modulosConDetalle.length === 0 && (
+                  <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
+                    Tu curso todavía no tiene módulos registrados por Administración.
+                  </p>
+                )}
                 {modulosConDetalle.map((mod) => (
                   <div
                     key={mod.id}
@@ -489,7 +516,11 @@ export default function VistaAlumno({
                       />
                     </div>
                     <p className="text-[11px] text-[#475569]">
-                      Curso: {mod.curso} · Resultado: {mod.pct}% de avance registrado
+                      Curso: {mod.curso} ·{' '}
+                      {(() => {
+                        const rm = reportesAlumno.find((r) => r.tipo === 'Por módulo' && r.modulo === mod.titulo);
+                        return rm ? `Resultado del reporte: ${rm.calificacion}` : `Avance estimado: ${mod.pct}%`;
+                      })()}
                     </p>
                   </div>
                 ))}
@@ -506,12 +537,15 @@ export default function VistaAlumno({
                   Registro de asistencias ({alumno?.asistencia ?? 0}%)
                 </p>
                 {asistenciasAlumno.length > 0 ? (
-                  asistenciasAlumno.map((as) => (
+                  asistenciasAlumno.slice(0, 10).map((as) => (
                     <div
                       key={as.id}
                       className="flex justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs"
                     >
-                      <span className="font-semibold text-[#0F172A]">{as.fecha}</span>
+                      <span className="font-semibold text-[#0F172A]">
+                        {as.fecha}
+                        {as.progreso != null && <span className="ml-2 font-normal text-[#64748B]">avance {as.progreso}%</span>}
+                      </span>
                       <span className="font-bold text-[#0057FF]">{as.estado}</span>
                     </div>
                   ))
@@ -545,48 +579,28 @@ export default function VistaAlumno({
                     className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs space-y-1.5"
                   >
                     <p className="text-sm font-bold text-[#0F172A]">
-                      {rep.periodo || 'Reporte mensual / módulo'} · Evaluación:{' '}
-                      {rep.calificacion || '—'}
+                      {rep.tipo === 'Por módulo' ? `Reporte por módulo · ${rep.modulo || ''}` : 'Reporte mensual'} ·{' '}
+                      {rep.periodo || ''} · Evaluación: {rep.calificacion || '—'}
                     </p>
                     <p className="text-[#334155]">
                       <span className="font-bold text-[#0F172A]">Fortalezas:</span>{' '}
-                      {rep.fortalezas || 'Participación constante y buen enfoque práctico.'}
+                      {rep.fortalezas || 'Sin comentarios.'}
                     </p>
                     <p className="text-[#334155]">
                       <span className="font-bold text-[#0F172A]">Áreas de oportunidad:</span>{' '}
-                      {rep.areasOportunidad || 'Reforzar práctica en los temas del módulo actual.'}
+                      {rep.areasOportunidad || 'Sin comentarios.'}
                     </p>
                     <p className="text-[#334155]">
                       <span className="font-bold text-[#0F172A]">Recomendaciones:</span>{' '}
-                      {rep.recomendaciones ||
-                        rep.observaciones ||
-                        'Continuar con los ejercicios y materiales del curso.'}
+                      {rep.recomendaciones || rep.observaciones || 'Sin comentarios.'}
                     </p>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs space-y-1.5">
-                <p className="text-sm font-bold text-[#0F172A]">
-                  Seguimiento del Periodo · Nivel {alumno?.nivel || 'Básico'}
-                </p>
-                <p className="text-[#334155]">
-                  <span className="font-bold text-[#0F172A]">Evaluaciones:</span> Avance del{' '}
-                  {progresoGeneral}% y {alumno?.puntos ?? 0} puntos acumulados.
-                </p>
-                <p className="text-[#334155]">
-                  <span className="font-bold text-[#0F172A]">Fortalezas:</span> Asistencia del{' '}
-                  {alumno?.asistencia ?? 0}% y participación en actividades guiadas.
-                </p>
-                <p className="text-[#334155]">
-                  <span className="font-bold text-[#0F172A]">Áreas de oportunidad:</span> Completar el{' '}
-                  {moduloActual.titulo} para subir el porcentaje general.
-                </p>
-                <p className="text-[#334155]">
-                  <span className="font-bold text-[#0F172A]">Recomendaciones:</span> Consultar las
-                  guías y materiales publicados en la sección Materiales.
-                </p>
-              </div>
+              <p className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs text-[#475569]">
+                Todavía no hay reportes elaborados por tu profesor. Cuando los registre (mensuales o por módulo), aparecerán aquí con sus fortalezas, áreas de oportunidad y recomendaciones.
+              </p>
             )}
 
             {evaluacionesAlumno.length > 0 && (
@@ -646,7 +660,7 @@ export default function VistaAlumno({
             </div>
 
             <div className="divide-y divide-[#F1F5F9]">
-              {ranking.map((alum) => (
+              {ranking.filter((alum) => alum.posicion <= 10 || alum.es_mio).map((alum) => (
                 <div key={alum.posicion} className="flex items-center justify-between py-3 text-sm">
                   <div>
                     <span className="font-bold text-[#0F172A]">
