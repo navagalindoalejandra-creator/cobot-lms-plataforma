@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { NOMBRES_RAMAS } from './catalogoCobot';
 import { BTN, CARD, Encabezado, INPUT, LABEL, MINI, MINI_DEL, Vacio, confirmar, useToast } from './ui';
 
 export const ESTADOS_CLASE_MUESTRA = ['Pendiente', 'Confirmada', 'Realizada', 'Cancelada', 'Reprogramada', 'No asistió'];
@@ -16,7 +17,7 @@ for (let h = 7; h <= 21; h++) {
   HORAS.push(`${String(h).padStart(2, '0')}:00`);
   if (h < 21) HORAS.push(`${String(h).padStart(2, '0')}:30`);
 }
-const slotVacio = () => ({ fecha: '', inicio: '10:00', fin: '11:00', programa: 'Robótica', profesor: 'Por asignar', cupo: 1 });
+const slotVacio = () => ({ fecha: '', inicio: '10:00', fin: '11:00', programa: NOMBRES_RAMAS[0], profesor: 'Por asignar', cupo: 1 });
 const claseVacia = () => ({ horario_id: '', alumno: '', edad: '', tutor: '', telefono: '', correo: '' });
 
 export default function AdminClasesMuestra() {
@@ -140,7 +141,7 @@ export default function AdminClasesMuestra() {
           <div>
             <label className={LABEL}>Programa</label>
             <select className={INPUT} value={fSlot.programa} onChange={(e) => setFSlot({ ...fSlot, programa: e.target.value })}>
-              {['Robótica', 'Programación', 'Idiomas'].map((p) => <option key={p}>{p}</option>)}
+              {NOMBRES_RAMAS.map((p) => <option key={p}>{p}</option>)}
             </select>
           </div>
           <div>

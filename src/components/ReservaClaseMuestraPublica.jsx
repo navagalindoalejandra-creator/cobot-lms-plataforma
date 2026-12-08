@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-const PROGRAMAS = ['Robótica', 'Programación', 'Idiomas'];
+const PROGRAMAS = ['Tecnología & IA', 'Idiomas', 'Diseño Digital', 'Pensamiento Estratégico'];
 
 const formatoFecha = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -90,7 +90,7 @@ export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div>
             <p className="text-lg font-extrabold tracking-tight">Cobot Academy</p>
-            <p className="text-xs text-[#9FB3D9]">Robótica · Programación · Idiomas</p>
+            <p className="text-xs text-[#9FB3D9]">Tecnología & IA · Idiomas · Diseño Digital · Pensamiento Estratégico</p>
           </div>
           {onVolverLogin && (
             <button

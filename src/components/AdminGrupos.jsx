@@ -12,6 +12,7 @@ export default function AdminGrupos() {
   const [form, setForm] = useState(formVacio());
   const [editando, setEditando] = useState(null); // grupo original
   const [busca, setBusca] = useState('');
+  const [todos, setTodos] = useState(false);
   const [filtroProf, setFiltroProf] = useState('todos');
   const [cargando, setCargando] = useState(true);
   const [notificar, toast] = useToast();
@@ -21,7 +22,7 @@ export default function AdminGrupos() {
       supabase.from('grupos_clase').select('*').order('id', { ascending: false }),
       supabase.from('cursos').select('id, nombre').order('nombre'),
       supabase.from('profesores').select('id, nombre').order('nombre'),
-      supabase.from('alumnos').select('id, nombre, grupo').order('nombre'),
+      supabase.from('alumnos').select('id, nombre, grupo, programa').order('nombre'),
     ]);
     setGrupos(g.data || []);
     setCursos(c.data || []);
@@ -36,8 +37,12 @@ export default function AdminGrupos() {
 
   const alumnosFiltrados = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return alumnos.filter((a) => !t || (a.nombre || '').toLowerCase().includes(t));
-  }, [alumnos, busca]);
+    return alumnos.filter(
+      (a) =>
+        (!t || (a.nombre || '').toLowerCase().includes(t)) &&
+        (todos || !form.curso || !a.programa || a.programa === form.curso || form.alumnos.includes(a.nombre))
+    );
+  }, [alumnos, busca, todos, form.curso, form.alumnos]);
 
   const listaDe = (g) => (Array.isArray(g.alumnos) ? g.alumnos : []);
 
@@ -146,10 +151,15 @@ export default function AdminGrupos() {
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label className={LABEL}>Alumnos del grupo ({form.alumnos.length} seleccionados)</label>
-            <input className={`${INPUT} !w-64`} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar alumno…" />
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5 text-xs text-[#334155]">
+                <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar alumnos de todos los cursos
+              </label>
+              <input className={`${INPUT} !w-64`} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar alumno…" />
+            </div>
           </div>
           <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:grid-cols-2 lg:grid-cols-3">
-            {alumnosFiltrados.length === 0 && <p className="text-sm text-[#64748B]">No hay alumnos que coincidan.</p>}
+            {alumnosFiltrados.length === 0 && <p className="text-sm text-[#64748B]">No hay alumnos inscritos en este curso. Regístralos en Alumnos o marca “Mostrar alumnos de todos los cursos”.</p>}
             {alumnosFiltrados.map((a) => {
               const marcado = form.alumnos.includes(a.nombre);
               const enOtro = a.grupo && a.grupo !== 'General' && a.grupo !== form.nombre && !marcado;

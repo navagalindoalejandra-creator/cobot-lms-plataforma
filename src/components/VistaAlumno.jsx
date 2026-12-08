@@ -180,7 +180,10 @@ export default function VistaAlumno({
     gruposDB.find((g) => g.nombre === alumno?.grupo) ||
     null;
   const nombreGrupo = grupoReal?.nombre || alumno?.grupo || 'Sin grupo';
-  const cursoReal = cursosDB.find((c) => c.nombre === grupoReal?.curso) || null;
+  const cursoReal =
+    cursosDB.find((c) => c.nombre === alumno?.programa) ||
+    cursosDB.find((c) => c.nombre === grupoReal?.curso) ||
+    null;
 
   const clasesAlumno = proximasClases(horariosGuardados.filter((h) => h.referencia === nombreGrupo));
 
@@ -445,8 +448,8 @@ export default function VistaAlumno({
                   Curso Inscrito y Módulo Actual
                 </p>
                 <p className="text-sm font-semibold text-[#0F172A]">
-                  Rama: {cursoReal?.rama || 'Por asignar'} · Curso: {grupoReal?.curso || 'Por asignar'} · Nivel:{' '}
-                  {alumno?.nivel || cursoReal?.nivel || 'Básico'} · Grupo: {nombreGrupo}
+                  Rama: {cursoReal?.rama || 'Por asignar'} · Curso: {cursoReal?.nombre || grupoReal?.curso || 'Por asignar'} · Nivel:{' '}
+                  {alumno?.nivel || cursoReal?.nivel || 'Spark'} · Grupo: {nombreGrupo}
                 </p>
                 <p className="text-xs font-bold text-[#0057FF]">
                   Módulo en curso: {moduloActual.titulo}

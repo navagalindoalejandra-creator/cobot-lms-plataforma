@@ -58,6 +58,7 @@ export default function Profesores() {
         ? await supabase.from('profesores').update(fila).eq('id', editId)
         : await supabase.from('profesores').insert([fila]);
     if (error) return notificar(`No se pudo guardar: ${error.message}`);
+    await supabase.rpc('vincular_cuenta_profesor', { p_email: fila.email, p_nombre: fila.nombre });
     if (editId !== null) {
       // Si cambió el nombre, los grupos y horarios que lo usaban lo siguen
       const antes = profesores.find((p) => p.id === editId);

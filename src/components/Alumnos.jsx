@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { confirmar } from './ui';
 import VistaAlumno from './VistaAlumno';
+import { NIVELES, RAMAS } from './catalogoCobot';
 
 const iniciales = (nombre = '') =>
   nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'AL';
@@ -9,8 +10,9 @@ const iniciales = (nombre = '') =>
 const formVacio = () => ({
   nombre: '',
   fecha_nacimiento: '',
-  grupo: '',
-  nivel: 'Básico',
+  programa: '',
+  correo: '',
+  nivel: 'Spark',
   asistencia: 100,
   puntos: 0,
   progreso: 0,
@@ -21,7 +23,7 @@ const esActivo = (a) => (a.estado || 'Activo').toLowerCase() === 'activo';
 
 export default function Alumnos() {
   const [alumnos, setAlumnos] = useState([]);
-  const [grupos, setGrupos] = useState([]);
+  const [cursos, setCursos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -41,13 +43,13 @@ export default function Alumnos() {
     const [{ data, error }, { data: gr }] = await Promise.all([
       supabase
         .from('alumnos')
-        .select('id, nombre, fecha_nacimiento, grupo, nivel, asistencia, puntos, progreso, estado')
+        .select('id, nombre, fecha_nacimiento, grupo, programa, nivel, asistencia, puntos, progreso, estado')
         .order('nombre', { ascending: true }),
-      supabase.from('grupos_clase').select('id, nombre').order('nombre'),
+      supabase.from('cursos').select('id, rama, nombre').order('nombre'),
     ]);
     if (error) notificar('error', `Error al cargar alumnos: ${error.message}`);
     setAlumnos(data || []);
-    setGrupos(gr || []);
+    setCursos(gr || []);
     setCargando(false);
   };
 
@@ -64,20 +66,33 @@ export default function Alumnos() {
     const fila = {
       nombre: form.nombre.trim(),
       fecha_nacimiento: form.fecha_nacimiento || null,
-      grupo: form.grupo.trim() || 'General',
+      programa: form.programa || null,
       nivel: form.nivel,
       asistencia: Number(form.asistencia) || 0,
       puntos: Number(form.puntos) || 0,
       progreso: Number(form.progreso) || 0,
       estado: form.estado,
     };
-    const { error } =
-      editandoId !== null
-        ? await supabase.from('alumnos').update(fila).eq('id', editandoId)
-        : await supabase.from('alumnos').insert([fila]);
+    let idAlumno = editandoId;
+    let error;
+    if (editandoId !== null) {
+      ({ error } = await supabase.from('alumnos').update(fila).eq('id', editandoId));
+    } else {
+      const r = await supabase.from('alumnos').insert([{ ...fila, grupo: 'General' }]).select('id').single();
+      error = r.error;
+      idAlumno = r.data?.id;
+    }
+    if (error) { setGuardando(false); return notificar('error', `No se pudo guardar: ${error.message}`); }
+    // Vincula el expediente con la cuenta de acceso (correo creado en Supabase → Authentication)
+    let extra = '';
+    if (form.correo.trim() && idAlumno != null) {
+      const { data: res, error: e2 } = await supabase.rpc('vincular_cuenta_alumno', {
+        p_email: form.correo.trim().toLowerCase(), p_alumno_id: String(idAlumno), p_nombre: fila.nombre,
+      });
+      extra = e2 ? ` Pero no se pudo vincular la cuenta: ${e2.message}` : res && res.ok === false ? ` Ojo: ${res.mensaje}` : ' Cuenta vinculada.';
+    }
     setGuardando(false);
-    if (error) return notificar('error', `No se pudo guardar: ${error.message}`);
-    notificar('ok', editandoId !== null ? 'Alumno actualizado correctamente.' : 'Cuenta de alumno registrada.');
+    notificar('ok', (editandoId !== null ? 'Alumno actualizado correctamente.' : 'Alumno registrado.') + extra);
     setForm(formVacio());
     setEditandoId(null);
     cargar();
@@ -88,8 +103,9 @@ export default function Alumnos() {
     setForm({
       nombre: a.nombre || '',
       fecha_nacimiento: a.fecha_nacimiento || '',
-      grupo: a.grupo === 'General' ? '' : a.grupo || '',
-      nivel: a.nivel || 'Básico',
+      programa: a.programa || '',
+      correo: '',
+      nivel: a.nivel || 'Spark',
       asistencia: a.asistencia ?? 0,
       puntos: a.puntos ?? 0,
       progreso: a.progreso ?? 0,
@@ -131,14 +147,10 @@ export default function Alumnos() {
     return alumnos.filter(
       (a) =>
         (filtroEstado === 'todos' || (filtroEstado === 'Activo') === esActivo(a)) &&
-        (!t || (a.nombre || '').toLowerCase().includes(t) || (a.grupo || '').toLowerCase().includes(t))
+        (!t || (a.nombre || '').toLowerCase().includes(t) || (a.grupo || '').toLowerCase().includes(t) || (a.programa || '').toLowerCase().includes(t))
     );
   }, [alumnos, busqueda, filtroEstado]);
 
-  const opcionesGrupo = useMemo(() => {
-    const nombres = grupos.map((g) => g.nombre);
-    return form.grupo && !nombres.includes(form.grupo) ? [form.grupo, ...nombres] : nombres;
-  }, [grupos, form.grupo]);
 
   const campo =
     'w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#0057FF] focus:ring-2 focus:ring-[#0057FF]/20';
@@ -206,21 +218,30 @@ export default function Alumnos() {
             <input type="date" className={campo} value={form.fecha_nacimiento} max={new Date().toISOString().slice(0, 10)} onChange={set('fecha_nacimiento')} />
           </div>
           <div>
-            <label className={etiqueta}>Grupo asignado</label>
-            <select className={campo} value={form.grupo} onChange={set('grupo')}>
-              <option value="">Sin grupo asignado</option>
-              {opcionesGrupo.map((g) => (
-                <option key={g} value={g}>{g}</option>
+            <label className={etiqueta}>Curso / programa *</label>
+            <select className={campo} required value={form.programa} onChange={set('programa')}>
+              <option value="">Selecciona un curso…</option>
+              {RAMAS.map((r) => (
+                <optgroup key={r.nombre} label={r.nombre}>
+                  {cursos.filter((c) => c.rama === r.nombre).map((c) => (
+                    <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                  ))}
+                </optgroup>
               ))}
+              {form.programa && !cursos.some((c) => c.nombre === form.programa) && <option value={form.programa}>{form.programa}</option>}
             </select>
+            <p className="mt-1 text-[11px] text-[#64748B]">El grupo se asigna después en Grupos.</p>
           </div>
           <div>
             <label className={etiqueta}>Nivel</label>
             <select className={campo} value={form.nivel} onChange={set('nivel')}>
-              <option value="Básico">Básico</option>
-              <option value="Intermedio">Intermedio</option>
-              <option value="Avanzado">Avanzado</option>
+              {NIVELES.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
+          </div>
+          <div className="lg:col-span-2">
+            <label className={etiqueta}>Correo de la cuenta del alumno (opcional)</label>
+            <input type="email" className={campo} value={form.correo} onChange={set('correo')} placeholder="alumno@cobotacademy.mx" />
+            <p className="mt-1 text-[11px] text-[#64748B]">Debe existir antes en Supabase → Authentication → Users. Así el alumno ve solo su información.</p>
           </div>
           <div>
             <label className={etiqueta}>Asistencia (%)</label>
@@ -279,7 +300,7 @@ export default function Alumnos() {
               className={`${campo} sm:!w-72`}
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre o grupo…"
+              placeholder="Buscar por nombre, programa o grupo…"
             />
           </div>
         </div>
@@ -294,6 +315,7 @@ export default function Alumnos() {
               <thead>
                 <tr className="border-b border-[#E2E8F0] text-xs uppercase tracking-wider text-[#475569]">
                   <th className="px-3 py-3">Alumno</th>
+                  <th className="px-3 py-3">Programa</th>
                   <th className="px-3 py-3">Grupo</th>
                   <th className="px-3 py-3">Nivel</th>
                   <th className="px-3 py-3">Asist.</th>
@@ -314,8 +336,9 @@ export default function Alumnos() {
                         <span className="font-semibold">{a.nombre}</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-[#334155]">{a.grupo || 'General'}</td>
-                    <td className="px-3 py-3 text-[#334155]">{a.nivel || 'Básico'}</td>
+                    <td className="px-3 py-3 text-[#334155]">{a.programa || 'Sin programa'}</td>
+                    <td className="px-3 py-3 text-[#334155]">{!a.grupo || a.grupo === 'General' ? 'Sin grupo' : a.grupo}</td>
+                    <td className="px-3 py-3 text-[#334155]">{a.nivel || 'Spark'}</td>
                     <td className="px-3 py-3 font-semibold">{a.asistencia ?? 0}%</td>
                     <td className="px-3 py-3 font-bold text-[#0057FF]">{a.puntos ?? 0}</td>
                     <td className="px-3 py-3 text-[#334155]">{a.progreso ?? 0}%</td>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { NIVELES_CURSO, RAMAS } from './catalogoCobot';
 import { BTN, BTN_SEC, CARD, Encabezado, INPUT, LABEL, MINI_DEL, MINI_EDIT, Vacio, confirmar, useToast } from './ui';
 
-// Las 3 áreas (ramas) de Cobot Academy
-const RAMAS = ['Robótica', 'Programación', 'Idiomas'];
-const NIVELES = ['Básico', 'Intermedio', 'Avanzado'];
-const formVacio = () => ({ rama: 'Robótica', nombre: '', nivel: 'Básico' });
+// Las 4 ramas oficiales de Cobot Academy (volante de Programas de Formación)
+const NIVELES = NIVELES_CURSO;
+const formVacio = () => ({ rama: RAMAS[0].nombre, nombre: '', nivel: 'Todos los niveles' });
 
 export default function AdminCursos() {
   const [cursos, setCursos] = useState([]);
@@ -80,7 +80,7 @@ export default function AdminCursos() {
       {toast}
       <Encabezado
         titulo="Cursos · Ramas, Cursos y Niveles"
-        subtitulo="Cada curso pertenece a una rama (área de Cobot: Robótica, Programación o Idiomas) y tiene un nivel."
+        subtitulo="Cada curso pertenece a una de las 4 ramas de Cobot (Tecnología & IA, Idiomas, Diseño Digital, Pensamiento Estratégico). Los niveles son Spark, Builder y Master."
       >
         <div className="rounded-xl bg-[#EAF1FF] px-4 py-2 text-sm font-semibold text-[#0041C4]">
           Total: {cursos.length}
@@ -94,7 +94,7 @@ export default function AdminCursos() {
             <label className={LABEL}>Rama</label>
             <select className={INPUT} value={form.rama} onChange={(e) => setForm({ ...form, rama: e.target.value })}>
               {RAMAS.map((r) => (
-                <option key={r} value={r}>{r}</option>
+                <option key={r.nombre} value={r.nombre}>{r.nombre}</option>
               ))}
             </select>
           </div>
@@ -105,7 +105,7 @@ export default function AdminCursos() {
               required
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-              placeholder="Ej. Robótica con ESP32"
+              placeholder="Ej. Robótica, Inglés, Canva…"
             />
           </div>
           <div>

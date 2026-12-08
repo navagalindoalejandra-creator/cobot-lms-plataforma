@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { PRECIOS } from './catalogoCobot';
 import { BTN, BTN_SEC, CARD, Encabezado, INPUT, LABEL, MINI_DEL, MINI_EDIT, Vacio, confirmar, useToast } from './ui';
 
 const METODOS = {
@@ -33,7 +34,8 @@ const METODOS = {
 };
 const ESTADOS = ['Pagado', 'Pendiente', 'Atrasado'];
 const COLOR = { Pagado: 'bg-[#DCFCE7] text-[#166534]', Atrasado: 'bg-[#FEE2E2] text-[#991B1B]', Pendiente: 'bg-[#FEF3C7] text-[#92400E]' };
-const CONCEPTOS = ['Mensualidad / Colegiatura', 'Inscripción', 'Kit / Material', 'Otro'];
+const CONCEPTOS = ['Mensualidad', 'Inscripción', 'Paquete (2 ramas / idiomas)', 'Modalidad personalizada', 'Kit / Material', 'Otro'];
+const MONTO_SUGERIDO = { Inscripción: 1100, 'Modalidad personalizada': 700 };
 const hoyISO = () => new Date().toISOString().slice(0, 10);
 const formVacio = () => ({ alumno: '', tutor: '', metodo: 'Transferencia', concepto: CONCEPTOS[0], monto: '', referencia: '', fecha: hoyISO(), estado: 'Pagado', extra: {} });
 const leerDetalle = (t) => { try { return t ? JSON.parse(t) : {}; } catch { return {}; } };
@@ -180,13 +182,21 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
               </div>
               <div>
                 <label className={LABEL}>Concepto</label>
-                <select className={INPUT} value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })}>
+                <select className={INPUT} value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value, monto: MONTO_SUGERIDO[e.target.value] ? String(MONTO_SUGERIDO[e.target.value]) : form.monto })}>
                   {[...new Set([form.concepto, ...CONCEPTOS])].map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
               <div>
                 <label className={LABEL}>Monto (MXN) *</label>
                 <input type="number" min="1" step="0.01" required className={INPUT} value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} placeholder="Ej. 850" />
+                {form.concepto === 'Mensualidad' && (
+                  <details className="mt-1 text-[11px] text-[#475569]">
+                    <summary className="cursor-pointer font-semibold text-[#0057FF]">Ver tarifas por rama y nivel</summary>
+                    {Object.entries(PRECIOS).map(([rama, n]) => (
+                      <p key={rama}>{rama}: Spark ${n.Spark} · Builder ${n.Builder} · Master ${n.Master}</p>
+                    ))}
+                  </details>
+                )}
               </div>
               <div>
                 <label className={LABEL}>Fecha de pago</label>
