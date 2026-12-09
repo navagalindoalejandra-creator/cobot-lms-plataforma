@@ -57,6 +57,15 @@ function LogoCobotAcademy({ compact = false, claro = false }) {
   );
 }
 
+const SECCIONES_ADMIN = [
+  { t: 'Principal', ids: ['dashboard'] },
+  { t: 'Personas', ids: ['alumnos', 'profesores'] },
+  { t: 'Académico', ids: ['cursos', 'modulos', 'grupos', 'horarios', 'planeaciones', 'materiales'] },
+  { t: 'Seguimiento', ids: ['reportes', 'puntos', 'insignias', 'ranking'] },
+  { t: 'Administración', ids: ['pagos', 'sugerencias'] },
+  { t: 'Clases muestra', ids: ['clases-muestra', 'calendario'] },
+];
+
 function IconoMenu({ id, activo, tono = 'menu' }) {
   const cls =
     tono === 'card'
@@ -440,6 +449,20 @@ export default function App() {
   const [bloqueadoHasta, setBloqueadoHasta] = useState(0);
   const usuarioActual = useRef(null);
   const [menuId, setMenuId] = useState('dashboard');
+  // Menú lateral interactivo
+  const [menuColapsado, setMenuColapsado] = useState(() => {
+    try { return localStorage.getItem('cobot_menu_colapsado') === '1'; } catch { return false; }
+  });
+  const [seccionesCerradas, setSeccionesCerradas] = useState([]);
+  const [busquedaMenu, setBusquedaMenu] = useState('');
+  const [menuMovil, setMenuMovil] = useState(false);
+  const alternarColapso = () =>
+    setMenuColapsado((v) => {
+      try { localStorage.setItem('cobot_menu_colapsado', v ? '0' : '1'); } catch { /* sin almacenamiento */ }
+      return !v;
+    });
+  const alternarSeccion = (t) =>
+    setSeccionesCerradas((arr) => (arr.includes(t) ? arr.filter((x) => x !== t) : [...arr, t]));
 
   const menusPorRol = {
     Administración: [
@@ -698,48 +721,141 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F4F6FA] text-[#0F172A] md:flex-row">
-      <aside className="flex w-full shrink-0 flex-col bg-gradient-to-b from-[#0A1B45] to-[#0D2C73] md:sticky md:top-0 md:h-screen md:w-64">
-        <div className="shrink-0 border-b border-white/10 px-5 py-5">
-          <LogoCobotAcademy compact claro />
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
-            {sesion.rol}
-          </p>
-          <p className="truncate text-xs text-[#9DB7F5]">{sesion.correo}</p>
+      <aside
+        className={`flex w-full shrink-0 flex-col bg-gradient-to-b from-[#0A1B45] to-[#0D2C73] transition-all duration-300 md:sticky md:top-0 md:h-screen ${
+          menuColapsado ? 'md:w-[76px]' : 'md:w-64'
+        }`}
+      >
+        <div className="shrink-0 border-b border-white/10 px-4 py-4">
+          <div className="flex items-center justify-between gap-2">
+            {menuColapsado ? (
+              <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-[#0057FF] text-sm font-extrabold text-white md:flex">C</span>
+            ) : null}
+            <div className={menuColapsado ? 'md:hidden' : ''}>
+              <LogoCobotAcademy compact claro />
+            </div>
+            <button
+              type="button"
+              onClick={alternarColapso}
+              title={menuColapsado ? 'Expandir menú' : 'Contraer menú'}
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#9DB7F5] transition hover:bg-white/10 hover:text-white md:flex"
+            >
+              <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform duration-300 ${menuColapsado ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.4">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuMovil((v) => !v)}
+              aria-label="Abrir menú"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 text-white md:hidden"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
+              </svg>
+            </button>
+          </div>
+
+          <div className={`mt-4 flex items-center gap-3 rounded-xl bg-white/5 p-2 ${menuColapsado ? 'md:justify-center' : ''}`}>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#38BDF8] to-[#0057FF] text-xs font-bold text-white ring-2 ring-white/20">
+              {iniciales}
+            </span>
+            <div className={`min-w-0 ${menuColapsado ? 'md:hidden' : ''}`}>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC]">{sesion.rol}</p>
+              <p className="truncate text-xs text-[#9DB7F5]">{sesion.correo}</p>
+            </div>
+          </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {opcionesMenu.map((item) => {
-            const activo = menuId === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setMenuId(item.id)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                  activo
-                    ? 'bg-[#0057FF] text-white shadow-md shadow-black/20'
-                    : 'text-[#C7D6F7] hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <IconoMenu id={item.id} activo={activo} />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className={`${menuMovil ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 md:flex`}>
+          {sesion.rol === 'Administración' && !menuColapsado && (
+            <div className="relative mb-3">
+              <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#9DB7F5]" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                value={busquedaMenu}
+                onChange={(e) => setBusquedaMenu(e.target.value)}
+                placeholder="Buscar sección…"
+                className="w-full rounded-lg border border-white/10 bg-white/10 py-2 pl-9 pr-3 text-xs text-white placeholder-[#9DB7F5] outline-none transition focus:border-[#38BDF8] focus:bg-white/15"
+              />
+            </div>
+          )}
+
+          {(() => {
+            const q = busquedaMenu.trim().toLowerCase();
+            const grupos =
+              sesion.rol === 'Administración'
+                ? SECCIONES_ADMIN.map((g) => ({ t: g.t, items: g.ids.map((id) => opcionesMenu.find((o) => o.id === id)).filter(Boolean) }))
+                : [{ t: null, items: opcionesMenu }];
+            const visibles = grupos
+              .map((g) => ({ ...g, items: g.items.filter((it) => !q || it.label.toLowerCase().includes(q)) }))
+              .filter((g) => g.items.length);
+            if (!visibles.length) return <p className="px-2 py-4 text-center text-xs text-[#9DB7F5]">No hay secciones con ese nombre.</p>;
+            return visibles.map((g, gi) => {
+              const cerrada = g.t && !q && seccionesCerradas.includes(g.t) && !g.items.some((it) => it.id === menuId);
+              return (
+                <div key={g.t || gi} className="mb-2">
+                  {g.t && !menuColapsado && (
+                    <button
+                      type="button"
+                      onClick={() => alternarSeccion(g.t)}
+                      className="mb-1 flex w-full items-center justify-between px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[#7DD3FC]/80 transition hover:text-white"
+                    >
+                      <span>{g.t}</span>
+                      <svg viewBox="0 0 24 24" className={`h-3 w-3 transition-transform duration-200 ${cerrada ? '-rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
+                  )}
+                  {g.t && menuColapsado && gi > 0 && <div className="mx-3 mb-2 hidden border-t border-white/10 md:block" />}
+                  {!cerrada && (
+                    <div className="space-y-1">
+                      {g.items.map((item) => {
+                        const activo = menuId === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            title={item.label}
+                            onClick={() => { setMenuId(item.id); setMenuMovil(false); }}
+                            className={`group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-all duration-200 ${
+                              menuColapsado ? 'md:justify-center md:px-0' : ''
+                            } ${
+                              activo
+                                ? 'bg-[#0057FF] text-white shadow-lg shadow-black/25'
+                                : `text-[#C7D6F7] hover:bg-white/10 hover:text-white ${menuColapsado ? '' : 'hover:translate-x-1'}`
+                            }`}
+                          >
+                            {activo && <span className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#38BDF8]" />}
+                            <span className="transition-transform duration-200 group-hover:scale-110">
+                              <IconoMenu id={item.id} activo={activo} />
+                            </span>
+                            <span className={`truncate ${menuColapsado ? 'md:hidden' : ''}`}>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
         </nav>
 
-        <div className="shrink-0 border-t border-white/10 p-4">
+        <div className={`${menuMovil ? 'block' : 'hidden'} shrink-0 border-t border-white/10 p-4 md:block`}>
           <button
             type="button"
             onClick={cerrarSesion}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
+            title="Cerrar sesión"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white transition hover:border-[#FCA5A5] hover:bg-[#EF4444]/20"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#7DD3FC]" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <span>Cerrar sesión</span>
+            <span className={menuColapsado ? 'md:hidden' : ''}>Cerrar sesión</span>
           </button>
         </div>
       </aside>
