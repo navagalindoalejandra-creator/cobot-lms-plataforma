@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* ---------- Estilos compartidos (para que todo se vea igual) ---------- */
 export const INPUT =
-  'w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#0057FF] focus:ring-2 focus:ring-[#0057FF]/20';
+  'w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] outline-none transition duration-200 focus:border-[#0057FF] focus:ring-4 focus:ring-[#0057FF]/15';
 export const LABEL = 'mb-1 block text-xs font-semibold text-[#0F172A]';
-export const CARD = 'rounded-xl border border-[#E5E9F2] bg-white p-6';
+export const CARD = 'cobot-card rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md';
 export const BTN =
-  'rounded-xl bg-[#0057FF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0041C4] disabled:cursor-not-allowed disabled:opacity-50';
+  'rounded-xl bg-gradient-to-r from-[#0057FF] to-[#2F7BFF] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#0057FF]/30 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none';
 export const BTN_SEC =
-  'rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]';
+  'rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition duration-200 hover:-translate-y-0.5 hover:border-[#0057FF] hover:text-[#0057FF] hover:shadow-md';
 export const MINI_VER =
   'rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-2.5 py-1.5 text-xs font-semibold text-[#0057FF] hover:bg-[#BAE6FD]';
 export const MINI_EDIT =
