@@ -151,6 +151,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
         </p>
       </div>
 
+      {!esAdmin && (
       <form onSubmit={guardar} className="space-y-4 rounded-xl border border-[#E5E9F2] bg-white p-6">
         <h3 className="text-base font-semibold">
           {editandoId ? 'Editar planeación' : 'Nueva planeación'}
@@ -201,6 +202,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
           )}
         </div>
       </form>
+      )}
 
       <div className="space-y-3 rounded-xl border border-[#E5E9F2] bg-white p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -250,6 +252,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
               >
                 Abrir en Google Drive ↗
               </a>
+              {!esAdmin && (
               <button
                 type="button"
                 onClick={() => editar(p)}
@@ -257,6 +260,7 @@ export default function Planeaciones({ rol = 'Profesor' }) {
               >
                 Editar
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => eliminar(p)}
