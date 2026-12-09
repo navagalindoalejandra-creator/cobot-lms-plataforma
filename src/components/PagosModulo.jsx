@@ -245,14 +245,18 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
           <h3 className="text-base font-semibold">Historial de pagos ({visibles.length})</h3>
           <div className="flex flex-wrap gap-2">
             {esAdmin && <input className={`${INPUT} !w-48`} placeholder="Buscar alumno…" value={busca} onChange={(e) => setBusca(e.target.value)} />}
-            <select className={`${INPUT} !w-auto`} value={fMetodo} onChange={(e) => setFMetodo(e.target.value)}>
-              <option value="todos">Todos los métodos</option>
-              {Object.keys(METODOS).map((m) => <option key={m}>{m}</option>)}
-            </select>
-            <select className={`${INPUT} !w-auto`} value={fEstado} onChange={(e) => setFEstado(e.target.value)}>
-              <option value="todos">Todos los estados</option>
-              {ESTADOS.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            {esAdmin && (
+              <>
+                <select className={`${INPUT} !w-auto`} value={fMetodo} onChange={(e) => setFMetodo(e.target.value)}>
+                  <option value="todos">Todos los métodos</option>
+                  {Object.keys(METODOS).map((m) => <option key={m}>{m}</option>)}
+                </select>
+                <select className={`${INPUT} !w-auto`} value={fEstado} onChange={(e) => setFEstado(e.target.value)}>
+                  <option value="todos">Todos los estados</option>
+                  {ESTADOS.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </>
+            )}
           </div>
         </div>
         {visibles.length === 0 && <Vacio>No hay pagos para mostrar.</Vacio>}
