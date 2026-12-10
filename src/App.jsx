@@ -24,37 +24,18 @@ const leerListaLocal = (key, fallback) => {
 };
 
 function LogoCobotAcademy({ compact = false, claro = false }) {
-  return (
-    <div className="inline-flex items-center gap-2.5 select-none">
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0066FF] to-[#0041C4] shadow-md shadow-[#0057FF]/25">
-        <svg viewBox="0 0 36 36" className="h-6 w-6 text-white" fill="none" aria-hidden="true">
-          <line x1="18" y1="4" x2="18" y2="9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="18" cy="3.5" r="2" fill="#7DD3FC" />
-          <rect x="7" y="9" width="22" height="18" rx="5" stroke="currentColor" strokeWidth="2.4" />
-          <circle cx="14" cy="17.5" r="2.2" fill="#7DD3FC" />
-          <circle cx="22" cy="17.5" r="2.2" fill="#7DD3FC" />
-          <path d="M13.5 22.5C15 23.8 21 23.8 22.5 22.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M11 31H25" stroke="#7DD3FC" strokeWidth="2.4" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="text-left leading-none">
-        <div className="flex items-center gap-1">
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-bold tracking-tight ${claro ? 'text-white' : 'text-[#0F172A]'}`}>
-            COB
-          </span>
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 border-[#0057FF] bg-[#E0F2FE]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0057FF]" />
-          </span>
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-bold tracking-tight ${claro ? 'text-white' : 'text-[#0F172A]'}`}>
-            T
-          </span>
-        </div>
-        <span className={`mt-1 block text-[10px] font-extrabold tracking-[0.22em] ${claro ? 'text-[#7DD3FC]' : 'text-[#0057FF]'}`}>
-          ACADEMY
-        </span>
-      </div>
-    </div>
+  // Logo oficial de Cobot Academy (archivo frontend/public/logo-cobot.png, fondo blanco)
+  const img = (
+    <img
+      src="/logo-cobot.png"
+      alt="Cobot Academy"
+      draggable="false"
+      className={`${compact ? 'h-16' : 'h-28'} w-auto select-none`}
+    />
   );
+  // En el menú azul el logo va sobre una tarjeta blanca; en el login (fondo claro) va directo
+  if (claro) return <div className="inline-flex select-none rounded-2xl bg-white px-3 py-1.5 shadow-md shadow-black/20">{img}</div>;
+  return <div className="inline-flex select-none">{img}</div>;
 }
 
 const SECCIONES_ADMIN = [
