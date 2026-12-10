@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { descargarReportePdf } from './reportePdf';
 import { BTN, BTN_SEC, CARD, Encabezado, INPUT, LABEL, MINI_DEL, MINI_EDIT, MINI_VER, Vacio, confirmar, useToast } from './ui';
 
 const ESTADOS = ['Pendiente', 'Entregado', 'Revisado'];
@@ -187,6 +188,7 @@ export default function AdminReportes() {
                   {verId === r.id ? 'Ocultar' : 'Ver detalle'}
                 </button>
                 <button type="button" className={MINI_EDIT} onClick={() => editar(r)}>Editar</button>
+                <button type="button" className={MINI_VER} onClick={() => descargarReportePdf(r)}>Descargar PDF</button>
                 <button type="button" className={MINI_DEL} onClick={() => eliminar(r)}>Eliminar</button>
               </div>
             </div>

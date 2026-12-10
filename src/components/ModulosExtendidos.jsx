@@ -9,6 +9,7 @@ import AdminRanking from './AdminRanking';
 import AdminMateriales from './AdminMateriales';
 import AdminClasesMuestra from './AdminClasesMuestra';
 import Calendario from './Calendario';
+import AdminConfiguracion from './AdminConfiguracion';
 
 // Enrutador de las secciones de Administración: cada una vive en su propio archivo.
 const SECCIONES = {
@@ -23,6 +24,7 @@ const SECCIONES = {
   materiales: AdminMateriales,
   'clases-muestra': AdminClasesMuestra,
   calendario: Calendario,
+  configuracion: AdminConfiguracion,
 };
 
 export default function ModulosExtendidos({ seccion }) {

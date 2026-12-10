@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { BTN, BTN_SEC, CARD, Encabezado, INPUT, LABEL, MINI_EDIT, MINI_VER, Vacio, useToast } from './ui';
 import ProfAviso from './ProfAviso';
+import { descargarReportePdf } from './reportePdf';
 import useMiProfesor, { grupoDeAlumno, listaPeriodos, mesActualEtiqueta } from './useMiProfesor';
 
 const vacio = (alumno = '') => ({
@@ -152,6 +153,7 @@ export default function ProfReportes() {
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${COLOR[r.estado] || COLOR.Entregado}`}>{r.estado}</span>
                 <button type="button" className={MINI_VER} onClick={() => setVerId(verId === r.id ? null : r.id)}>{verId === r.id ? 'Ocultar' : 'Ver detalle'}</button>
                 <button type="button" className={MINI_EDIT} onClick={() => editar(r)}>Editar</button>
+                <button type="button" className={MINI_VER} onClick={() => descargarReportePdf(r)}>Descargar PDF</button>
               </div>
             </div>
             {verId === r.id && (

@@ -48,6 +48,9 @@ export default function AdminClasesMuestra() {
     e.preventDefault();
     if (!fSlot.fecha) return;
     if (fSlot.fin <= fSlot.inicio) return notificar('La hora de fin debe ser posterior a la de inicio.', 'error');
+    const horaTxt = `${fSlot.inicio} - ${fSlot.fin}`;
+    const { data: choque } = await supabase.rpc('validar_horario_muestra', { p_fecha: fSlot.fecha, p_hora: horaTxt, p_profesor: fSlot.profesor });
+    if (choque) return notificar(`No se puede publicar ese horario: ${choque}`, 'error');
     const { error } = await supabase.from('clase_muestra_horarios').insert([
       { fecha: fSlot.fecha, hora: `${fSlot.inicio} - ${fSlot.fin}`, programa: fSlot.programa, profesor: fSlot.profesor, cupo: Number(fSlot.cupo) || 1 },
     ]);

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { confirmar, urlSegura } from './ui';
+import { linkWhatsApp, useContactoCobot } from './contactoCobot';
+import { descargarReportePdf } from './reportePdf';
 
 const DIAS_SEMANA = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
 const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -46,6 +48,7 @@ export default function VistaAlumno({
 
   const [agenda, setAgenda] = useState([]);
   const [reagendando, setReagendando] = useState(null);
+  const contactoCobot = useContactoCobot();
   const [procesandoClase, setProcesandoClase] = useState(false);
   const [mensajeClase, setMensajeClase] = useState(null);
 
@@ -174,6 +177,25 @@ export default function VistaAlumno({
     cargarAgenda();
   };
 
+  // Mensaje de WhatsApp para que Cobot reagende la clase
+  const enlaceWa = (oc, fechaTxt) =>
+    linkWhatsApp(
+      contactoCobot.whatsapp,
+      `Hola, soy tutor de ${alumno?.nombre || 'un alumno'}. Quiero reagendar la clase de ${oc.horario.referencia} del ${fechaTxt} (${oc.horario.franja}). ¿Qué horarios tienen disponibles?`
+    );
+
+  // Pide a la base de datos los horarios libres de esa fecha (sin choques con el profesor ni el grupo)
+  const elegirFechaReagenda = async (oc, fecha) => {
+    setReagendando((r) => (r ? { ...r, fecha, hora: '', slots: [], abierto: true, motivo: '', cargando: !!fecha } : r));
+    if (!fecha) return;
+    const { data, error } = await supabase.rpc('disponibilidad_reagenda', { p_horario_id: oc.horario.id, p_fecha: fecha });
+    setReagendando((r) =>
+      r && r.fecha === fecha
+        ? { ...r, cargando: false, slots: data?.slots || [], abierto: data?.abierto !== false, motivo: error ? error.message : data?.motivo || '' }
+        : r
+    );
+  };
+
   // Grupo real del alumno: el grupo que lo tiene en su lista (o el campo "grupo" como respaldo)
   const grupoReal =
     gruposDB.find((g) => (g.alumnos || []).includes(alumno?.nombre)) ||
@@ -219,7 +241,7 @@ export default function VistaAlumno({
               <button
                 type="button"
                 disabled={dentro24 || procesandoClase}
-                onClick={() => setReagendando({ clave, fecha: '', hora: oc.horario.franja })}
+                onClick={() => setReagendando({ clave, fecha: '', hora: '', slots: [], abierto: true })}
                 className="rounded-lg bg-[#0057FF] px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Reagendar
@@ -246,33 +268,74 @@ export default function VistaAlumno({
           </>
         )}
         {reagendando?.clave === clave && (
-          <div className="flex flex-wrap items-end gap-2 rounded-lg bg-white p-3">
+          <div className="space-y-3 rounded-lg bg-white p-3">
             <div>
-              <label className="block font-semibold">Nueva fecha</label>
+              <label className="block font-semibold">Elige la nueva fecha</label>
               <input
                 type="date"
                 min={isoFecha(new Date())}
                 value={reagendando.fecha}
-                onChange={(e) => setReagendando({ ...reagendando, fecha: e.target.value })}
+                onChange={(e) => elegirFechaReagenda(oc, e.target.value)}
                 className="rounded-lg border border-[#CBD5E1] px-2 py-1"
               />
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Horario de Cobot: lunes a viernes de 2:00 a 7:00 p. m. · sábados de 9:00 a. m. a 1:30 p. m.
+              </p>
             </div>
-            <div>
-              <label className="block font-semibold">Horario</label>
-              <input
-                value={reagendando.hora}
-                onChange={(e) => setReagendando({ ...reagendando, hora: e.target.value })}
-                className="w-32 rounded-lg border border-[#CBD5E1] px-2 py-1"
-              />
+            {reagendando.cargando && <p className="text-[11px] text-[#64748B]">Buscando horarios libres…</p>}
+            {reagendando.fecha && !reagendando.cargando && (
+              reagendando.abierto === false ? (
+                <p className="text-[11px] font-semibold text-[#991B1B]">{reagendando.motivo || 'Ese día no hay clases.'}</p>
+              ) : (reagendando.slots || []).some((x) => x.libre) ? (
+                <div>
+                  <p className="mb-1 font-semibold">Elige un horario libre</p>
+                  <div className="flex flex-wrap gap-2">
+                    {reagendando.slots.map((x) => (
+                      <button
+                        key={x.hora}
+                        type="button"
+                        disabled={!x.libre}
+                        onClick={() => setReagendando({ ...reagendando, hora: x.hora })}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                          reagendando.hora === x.hora
+                            ? 'border-[#0057FF] bg-[#0057FF] text-white'
+                            : x.libre
+                              ? 'border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#0057FF]'
+                              : 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
+                        }`}
+                      >
+                        {x.hora}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#64748B]">Los horarios tachados ya están ocupados por otra clase de tu profesor o de tu grupo.</p>
+                </div>
+              ) : (
+                <p className="text-[11px] font-semibold text-[#991B1B]">
+                  No hay horarios libres ese día. Prueba otra fecha o pide el cambio por WhatsApp.
+                </p>
+              )
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!reagendando.fecha || !reagendando.hora || procesandoClase}
+                onClick={() => gestionarClase(oc, 'reagendar', { fecha: reagendando.fecha, hora: reagendando.hora })}
+                className="rounded-lg bg-[#0057FF] px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Confirmar reagenda
+              </button>
+              {enlaceWa(oc, fechaTxt) && (
+                <a
+                  href={enlaceWa(oc, fechaTxt)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-3 py-1.5 font-bold text-[#166534] hover:bg-[#DCFCE7]"
+                >
+                  ¿No encuentras horario? Reagendar por WhatsApp
+                </a>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={!reagendando.fecha || procesandoClase}
-              onClick={() => gestionarClase(oc, 'reagendar', { fecha: reagendando.fecha, hora: reagendando.hora })}
-              className="rounded-lg bg-[#0057FF] px-3 py-1.5 font-bold text-white disabled:opacity-50"
-            >
-              Confirmar
-            </button>
           </div>
         )}
         {msg && (
@@ -597,6 +660,13 @@ export default function VistaAlumno({
                       <span className="font-bold text-[#0F172A]">Recomendaciones:</span>{' '}
                       {rep.recomendaciones || rep.observaciones || 'Sin comentarios.'}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => descargarReportePdf(rep)}
+                      className="mt-1 rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 text-xs font-bold text-[#0057FF] hover:bg-[#BAE6FD]"
+                    >
+                      Descargar PDF
+                    </button>
                   </div>
                 ))}
               </div>

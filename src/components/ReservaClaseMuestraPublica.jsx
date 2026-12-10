@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { linkWhatsApp, useContactoCobot } from './contactoCobot';
 
 const PROGRAMAS = ['Tecnología & IA', 'Idiomas', 'Diseño Digital', 'Pensamiento Estratégico'];
 
@@ -14,6 +15,7 @@ const formatoFecha = (iso) => {
 };
 
 export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
+  const contacto = useContactoCobot();
   const [slots, setSlots] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [programa, setPrograma] = useState('');
@@ -116,6 +118,17 @@ export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
               Nos pondremos en contacto contigo para confirmar los detalles. Si necesitas reagendar o
               cancelar, avísanos con al menos 24 horas de anticipación.
             </p>
+            {linkWhatsApp(contacto.whatsapp, `Hola, reservé una clase muestra (${listo.programa}, ${formatoFecha(listo.fecha)}, ${listo.hora}) y necesito reagendarla.`) && (
+              <a
+                href={linkWhatsApp(contacto.whatsapp, `Hola, reservé una clase muestra (${listo.programa}, ${formatoFecha(listo.fecha)}, ${listo.hora}) y necesito reagendarla.`)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-block rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-4 py-2 text-xs font-bold text-[#166534] hover:bg-[#DCFCE7]"
+              >
+                Reagendar por WhatsApp
+              </a>
+            )}
+            {contacto.correo && <p className="mt-3 text-xs text-[#64748B]">También puedes escribirnos a {contacto.correo}</p>}
           </div>
         ) : (
           <>
@@ -151,9 +164,19 @@ export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
               <div className="mt-4 space-y-4">
                 {cargando && <p className="text-sm text-[#64748B]">Cargando horarios…</p>}
                 {!cargando && porFecha.length === 0 && (
-                  <p className="rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]">
-                    Por ahora no hay horarios disponibles para este programa. Vuelve a revisar pronto.
-                  </p>
+                  <div className="rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]">
+                    <p>Por ahora no hay horarios disponibles{programa ? ` para ${programa}` : ''}. Vuelve a revisar pronto o pide tu clase por WhatsApp.</p>
+                    {linkWhatsApp(contacto.whatsapp, `Hola, quiero agendar una clase muestra${programa ? ` de ${programa}` : ''}. ¿Qué horarios tienen disponibles?`) && (
+                      <a
+                        href={linkWhatsApp(contacto.whatsapp, `Hola, quiero agendar una clase muestra${programa ? ` de ${programa}` : ''}. ¿Qué horarios tienen disponibles?`)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 inline-block rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-4 py-2 text-xs font-bold text-[#166534] hover:bg-[#DCFCE7]"
+                      >
+                        Escribir por WhatsApp
+                      </a>
+                    )}
+                  </div>
                 )}
                 {porFecha.map(([fecha, lista]) => (
                   <div key={fecha}>
