@@ -31,7 +31,7 @@ function LogoCobotAcademy({ compact = false, claro = false }) {
       src={claro ? '/logo-cobot-blanco.png' : '/logo-cobot.png'}
       alt="Cobot Academy"
       draggable="false"
-      className={`${compact ? 'h-16' : 'h-28'} w-auto select-none`}
+      className={`${compact ? 'h-20' : 'h-28'} w-auto select-none`}
     />
   );
   if (claro) return <div className="inline-flex select-none">{img}</div>;
@@ -717,7 +717,7 @@ export default function App() {
         }`}
       >
         <div className="shrink-0 border-b border-white/10 px-4 py-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="relative flex items-center justify-center">
             {menuColapsado ? (
               <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-[#0057FF] text-sm font-extrabold text-white md:flex">C</span>
             ) : null}
@@ -728,7 +728,7 @@ export default function App() {
               type="button"
               onClick={alternarColapso}
               title={menuColapsado ? 'Expandir menú' : 'Contraer menú'}
-              className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#9DB7F5] transition hover:bg-white/10 hover:text-white md:flex"
+              className="absolute -right-1 top-0 hidden h-8 w-8 items-center justify-center rounded-lg text-[#9DB7F5] transition hover:bg-white/10 hover:text-white md:flex"
             >
               <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform duration-300 ${menuColapsado ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.4">
                 <polyline points="15 18 9 12 15 6" />
@@ -738,7 +738,7 @@ export default function App() {
               type="button"
               onClick={() => setMenuMovil((v) => !v)}
               aria-label="Abrir menú"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 text-white md:hidden"
+              className="absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-white/20 text-white md:hidden"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />

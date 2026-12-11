@@ -219,17 +219,29 @@ export default function VistaAlumno({
     const msg = mensajeClase?.clave === clave ? mensajeClase : null;
     const fechaTxt = oc.inicio.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
     return (
-      <div key={clave} className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
-        <p className="font-bold text-[#0F172A]">
-          {oc.horario.referencia} · {fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1)}
-        </p>
-        <p className="text-[#334155]">
-          Horario: {oc.horario.franja} · Profesor: {oc.horario.profesor || 'Por asignar'}
-        </p>
-        <p className="font-semibold text-[#0057FF]">
-          Estado: {reg ? reg.estado : 'Agendada'}
-          {reg?.estado === 'Reagendada' && reg.nueva_fecha ? ` → ${reg.nueva_fecha} ${reg.nueva_hora || ''}` : ''}
-        </p>
+      <div key={clave} className="space-y-2 rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#0057FF] bg-white p-4 text-xs shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+        <div className="flex items-start gap-3">
+          <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-[#0057FF] to-[#38BDF8] text-white shadow">
+            <span className="text-xl font-extrabold leading-none">{oc.inicio.getDate()}</span>
+            <span className="text-[10px] font-semibold uppercase">{oc.inicio.toLocaleDateString('es-MX', { month: 'short' })}</span>
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm font-bold text-[#0F172A]">
+              {oc.horario.referencia} · {fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1)}
+            </p>
+            <p className="text-[#334155]">
+              Horario: {oc.horario.franja} · Profesor: {oc.horario.profesor || 'Por asignar'}
+            </p>
+            <span
+              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                reg?.estado === 'Cancelada' ? 'bg-[#FEE2E2] text-[#991B1B]' : reg?.estado === 'Reagendada' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#DBEAFE] text-[#1D4ED8]'
+              }`}
+            >
+              Estado: {reg ? reg.estado : 'Agendada'}
+              {reg?.estado === 'Reagendada' && reg.nueva_fecha ? ` → ${reg.nueva_fecha} ${reg.nueva_hora || ''}` : ''}
+            </span>
+          </div>
+        </div>
         {!reg && !soloLectura && (
           <>
             <p className="text-[11px] text-[#64748B]">
@@ -442,6 +454,14 @@ export default function VistaAlumno({
     .join('')
     .toUpperCase();
 
+  const pillAsistencia = (e) => {
+    const t = String(e || '').toLowerCase();
+    if (t.includes('asisti')) return 'bg-[#DCFCE7] text-[#166534]';
+    if (t.includes('falt')) return 'bg-[#FEE2E2] text-[#991B1B]';
+    if (t.includes('retard')) return 'bg-[#FEF3C7] text-[#92400E]';
+    return 'bg-[#E0F2FE] text-[#075985]';
+  };
+
   if (!cargando && !alumno && seccion !== 'materiales') {
     return (
       <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 text-sm text-[#334155]">
@@ -462,157 +482,170 @@ export default function VistaAlumno({
     <div style={{ color: '#0F172A' }} className="space-y-6 text-[#0F172A]">
       {seccion === 'expediente-alumno' && (
         <>
-          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6  space-y-5">
-            <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 md:flex-row md:items-center">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-[#0057FF]/30 bg-gradient-to-br from-[#0057FF] to-[#0284C7] text-xl font-bold text-white">
+          {/* ===== Encabezado del alumno ===== */}
+          <div className="cobot-card relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A1B45] via-[#0B3AA8] to-[#0057FF] p-6 text-white shadow-xl shadow-[#0057FF]/20 md:p-8">
+            <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+            <div className="pointer-events-none absolute -bottom-24 right-28 h-52 w-52 rounded-full bg-[#38BDF8]/20" />
+            <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-center gap-5">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-4 ring-white/30">
                   {inicialesAlumno}
                 </div>
                 <div>
-                  <span className="inline-block rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-extrabold text-[#0057FF]">
-                    Perfil Alumno / Tutor · Expediente Académico
+                  <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#E0F2FE]">
+                    Expediente académico
                   </span>
-                  <h2
-                    style={{ color: '#0F172A' }}
-                    className="mt-1 text-2xl font-bold text-[#0F172A]"
-                  >
+                  <h2 style={{ color: '#FFFFFF' }} className="mt-1 text-2xl font-extrabold md:text-3xl">
                     {alumno?.nombre || 'Alumno Cobot'}
                   </h2>
-                  <p className="text-xs font-medium text-[#334155]">
-                    Matrícula / ID:{' '}
-                    <span className="font-bold text-[#0F172A]">{matriculaInterna}</span> · Fecha
-                    nac. / Edad:{' '}
-                    <span className="font-bold text-[#0F172A]">
-                      {edadTexto}
-                    </span>
+                  <p className="mt-1 text-xs text-[#C7D6F7]">
+                    Matrícula {matriculaInterna} · Nacimiento: {edadTexto}
                   </p>
                 </div>
               </div>
-
+              <span
+                className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold ${
+                  (alumno?.estado || 'Activo').toLowerCase() === 'activo' ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FEE2E2] text-[#991B1B]'
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full bg-current" />
+                Cuenta {(alumno?.estado || 'Activo').toLowerCase()}
+              </span>
             </div>
+            <div className="relative mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+              {[
+                ['Rama', cursoReal?.rama || 'Por asignar'],
+                ['Curso', cursoReal?.nombre || grupoReal?.curso || 'Por asignar'],
+                ['Nivel', alumno?.nivel || cursoReal?.nivel || 'Spark'],
+                ['Grupo', nombreGrupo],
+              ].map(([k, v]) => (
+                <span key={k} className="rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-white">
+                  <span className="text-[#9DC3FF]">{k}:</span> {v}
+                </span>
+              ))}
+            </div>
+          </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
-                <p className="text-xs font-medium text-[#64748B]">
-                  Cuenta (Creada y gestionada por Administración)
-                </p>
-                <p className="text-sm font-semibold text-[#0F172A]">Usuario: {usuarioCuenta}</p>
-                <p className="text-sm font-semibold text-[#0F172A]">Contraseña: ••••••••</p>
-                <p className={`text-xs font-bold ${(alumno?.estado || 'Activo').toLowerCase() === 'activo' ? 'text-[#166534]' : 'text-[#991B1B]'}`}>
-                  Estado de cuenta: {(alumno?.estado || 'Activo').toUpperCase()}
-                </p>
-                {!soloLectura && (
-                  <p className="text-[11px] text-[#64748B]">¿Olvidaste tu contraseña? Usa “Olvidé mi contraseña” al iniciar sesión o pide ayuda a Administración.</p>
+          {/* ===== Indicadores ===== */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[
+              { t: 'Asistencia', v: `${alumno?.asistencia ?? 0}%`, d: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4 12 14.01l-3-3', c: 'from-[#22C55E] to-[#15803D]', bg: 'bg-[#F0FDF4]', tx: 'text-[#15803D]' },
+              { t: 'Puntos', v: `${alumno?.puntos ?? 0} pts`, d: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z', c: 'from-[#FBBF24] to-[#D97706]', bg: 'bg-[#FFFBEB]', tx: 'text-[#B45309]' },
+              { t: 'Progreso general', v: `${progresoGeneral}%`, d: 'M3 3v18h18 M7 14l4-4 4 4 5-6', c: 'from-[#38BDF8] to-[#0057FF]', bg: 'bg-[#EFF6FF]', tx: 'text-[#0057FF]', barra: progresoGeneral },
+              { t: 'Ranking', v: `#${posicionRanking}`, d: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0V4z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3', c: 'from-[#A78BFA] to-[#6D28D9]', bg: 'bg-[#F5F3FF]', tx: 'text-[#6D28D9]' },
+            ].map((k) => (
+              <div key={k.t} className={`cobot-card group rounded-2xl border border-[#E5E9F2] ${k.bg} p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#475569]">{k.t}</span>
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${k.c} text-white shadow transition group-hover:scale-110`}>
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={k.d} /></svg>
+                  </span>
+                </div>
+                <p className={`mt-2 text-3xl font-extrabold ${k.tx}`}>{k.v}</p>
+                {k.barra != null && (
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white">
+                    <div className={`h-full rounded-full bg-gradient-to-r ${k.c} transition-all duration-700`} style={{ width: `${k.barra}%` }} />
+                  </div>
                 )}
               </div>
+            ))}
+          </div>
 
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
-                <p className="text-xs font-medium text-[#64748B]">
-                  Curso Inscrito y Módulo Actual
-                </p>
-                <p className="text-sm font-semibold text-[#0F172A]">
-                  Rama: {cursoReal?.rama || 'Por asignar'} · Curso: {cursoReal?.nombre || grupoReal?.curso || 'Por asignar'} · Nivel:{' '}
-                  {alumno?.nivel || cursoReal?.nivel || 'Spark'} · Grupo: {nombreGrupo}
-                </p>
-                <p className="text-xs font-bold text-[#0057FF]">
-                  Módulo en curso: {moduloActual.titulo}
-                </p>
-                <p className="text-xs text-[#334155]">
-                  Módulos completados: {modulosCompletados.length} de {modulosConDetalle.length}
-                </p>
+          {/* ===== Cuenta y curso ===== */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="cobot-card overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white shadow-sm transition hover:shadow-md">
+              <div className="h-1.5 bg-gradient-to-r from-[#0057FF] to-[#38BDF8]" />
+              <div className="space-y-2 p-5">
+                <h3 style={{ color: '#0F172A' }} className="text-sm font-bold uppercase tracking-wide text-[#0057FF]">Mi cuenta</h3>
+                <p className="text-[11px] text-[#64748B]">Creada y gestionada por Administración</p>
+                <dl className="space-y-1.5 text-sm">
+                  <div className="flex justify-between gap-3 border-b border-dashed border-[#E2E8F0] pb-1.5"><dt className="text-[#64748B]">Usuario</dt><dd className="truncate font-semibold">{usuarioCuenta}</dd></div>
+                  <div className="flex justify-between gap-3 border-b border-dashed border-[#E2E8F0] pb-1.5"><dt className="text-[#64748B]">Contraseña</dt><dd className="font-semibold">••••••••</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-[#64748B]">Estado</dt><dd className={`font-bold ${(alumno?.estado || 'Activo').toLowerCase() === 'activo' ? 'text-[#166534]' : 'text-[#991B1B]'}`}>{(alumno?.estado || 'Activo').toUpperCase()}</dd></div>
+                </dl>
+                {!soloLectura && (
+                  <p className="rounded-lg bg-[#F1F5F9] p-2 text-[11px] text-[#64748B]">¿Olvidaste tu contraseña? Usa “Olvidé mi contraseña” al iniciar sesión o pide ayuda a Administración.</p>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
-                <span className="block text-xs font-medium text-[#64748B]">Asistencia</span>
-                <span className="mt-1 block text-2xl font-bold text-[#0057FF]">
-                  {alumno?.asistencia ?? 0}%
-                </span>
-              </div>
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
-                <span className="block text-xs font-medium text-[#64748B]">Puntos</span>
-                <span className="mt-1 block text-2xl font-bold text-[#0057FF]">
-                  {alumno?.puntos ?? 0} pts
-                </span>
-              </div>
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
-                <span className="block text-xs font-medium text-[#64748B]">
-                  Progreso general
-                </span>
-                <span className="mt-1 block text-2xl font-bold text-[#0057FF]">
-                  {progresoGeneral}%
-                </span>
-              </div>
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
-                <span className="block text-xs font-medium text-[#64748B]">Ranking</span>
-                <span className="mt-1 block text-2xl font-bold text-[#0F172A]">
-                  #{posicionRanking}
-                </span>
+            <div className="cobot-card overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white shadow-sm transition hover:shadow-md">
+              <div className="h-1.5 bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8]" />
+              <div className="space-y-2 p-5">
+                <h3 style={{ color: '#0F172A' }} className="text-sm font-bold uppercase tracking-wide text-[#6D28D9]">Mi curso</h3>
+                <p className="text-[11px] text-[#64748B]">Curso inscrito y módulo actual</p>
+                <dl className="space-y-1.5 text-sm">
+                  <div className="flex justify-between gap-3 border-b border-dashed border-[#E2E8F0] pb-1.5"><dt className="text-[#64748B]">Curso</dt><dd className="font-semibold">{cursoReal?.nombre || grupoReal?.curso || 'Por asignar'}</dd></div>
+                  <div className="flex justify-between gap-3 border-b border-dashed border-[#E2E8F0] pb-1.5"><dt className="text-[#64748B]">Módulo en curso</dt><dd className="text-right font-bold text-[#0057FF]">{moduloActual.titulo}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-[#64748B]">Módulos completados</dt><dd className="font-semibold">{modulosCompletados.length} de {modulosConDetalle.length}</dd></div>
+                </dl>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
-              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-                Progreso por Módulo e Historial Académico
-              </h3>
-              <div className="space-y-3">
-                {modulosConDetalle.length === 0 && (
-                  <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
-                    Tu curso todavía no tiene módulos registrados por Administración.
-                  </p>
-                )}
-                {modulosConDetalle.map((mod) => (
-                  <div
-                    key={mod.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#0F172A]">{mod.titulo}</span>
-                      <span className="text-[#0057FF]">
-                        {mod.estatus} · {mod.pct}%
+            {/* ===== Módulos ===== */}
+            <div className="cobot-card space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Progreso por módulo</h3>
+              {modulosConDetalle.length === 0 && (
+                <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
+                  Tu curso todavía no tiene módulos registrados por Administración.
+                </p>
+              )}
+              <ol className="space-y-0">
+                {modulosConDetalle.map((mod, i) => {
+                  const hecho = mod.estatus === 'Completado';
+                  const curso = mod.estatus === 'En curso';
+                  return (
+                    <li key={mod.id} className="relative flex gap-3 pb-4 last:pb-0">
+                      {i < modulosConDetalle.length - 1 && <span className="absolute left-[15px] top-8 h-[calc(100%-1.5rem)] w-0.5 bg-[#E2E8F0]" />}
+                      <span
+                        className={`z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                          hecho ? 'bg-[#22C55E] text-white' : curso ? 'bg-[#0057FF] text-white ring-4 ring-[#0057FF]/20' : 'bg-[#E2E8F0] text-[#64748B]'
+                        }`}
+                      >
+                        {hecho ? '✓' : i + 1}
                       </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-                      <div
-                        className="h-full rounded-full bg-[#0057FF]"
-                        style={{ width: `${mod.pct}%` }}
-                      />
-                    </div>
-                    <p className="text-[11px] text-[#475569]">
-                      Curso: {mod.curso} ·{' '}
-                      {(() => {
-                        const rm = reportesAlumno.find((r) => r.tipo === 'Por módulo' && r.modulo === mod.titulo);
-                        return rm ? `Resultado del reporte: ${rm.calificacion}` : `Avance estimado: ${mod.pct}%`;
-                      })()}
-                    </p>
-                  </div>
-                ))}
-              </div>
+                      <div className="min-w-0 flex-1 space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 transition hover:border-[#0057FF]/40 hover:bg-white hover:shadow-sm">
+                        <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                          <span className="truncate text-[#0F172A]">{mod.titulo}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${hecho ? 'bg-[#DCFCE7] text-[#166534]' : curso ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#E2E8F0] text-[#475569]'}`}>
+                            {mod.estatus} · {mod.pct}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-700 ${hecho ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D]' : 'bg-gradient-to-r from-[#38BDF8] to-[#0057FF]'}`}
+                            style={{ width: `${mod.pct}%` }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-[#475569]">
+                          {(() => {
+                            const rm = reportesAlumno.find((r) => r.tipo === 'Por módulo' && r.modulo === mod.titulo);
+                            return rm ? `Resultado del reporte: ${rm.calificacion}` : `Avance estimado: ${mod.pct}%`;
+                          })()}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
 
-            <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
-              <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-                Asistencia y Próximas Clases
-              </h3>
+            {/* ===== Asistencia y clases ===== */}
+            <div className="cobot-card space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Asistencia y próximas clases</h3>
 
               <div className="space-y-2">
-                <p className="text-xs font-medium text-[#64748B]">
-                  Registro de asistencias ({alumno?.asistencia ?? 0}%)
-                </p>
+                <p className="text-xs font-semibold text-[#64748B]">Registro de asistencias ({alumno?.asistencia ?? 0}%)</p>
                 {asistenciasAlumno.length > 0 ? (
                   asistenciasAlumno.slice(0, 10).map((as) => (
-                    <div
-                      key={as.id}
-                      className="flex justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs"
-                    >
+                    <div key={as.id} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs transition hover:bg-white hover:shadow-sm">
                       <span className="font-semibold text-[#0F172A]">
                         {as.fecha}
                         {as.progreso != null && <span className="ml-2 font-normal text-[#64748B]">avance {as.progreso}%</span>}
                       </span>
-                      <span className="font-bold text-[#0057FF]">{as.estado}</span>
+                      <span className={`rounded-full px-2.5 py-0.5 font-bold ${pillAsistencia(as.estado)}`}>{as.estado}</span>
                     </div>
                   ))
                 ) : (
@@ -623,7 +656,7 @@ export default function VistaAlumno({
               </div>
 
               <div className="space-y-2 pt-2">
-                <p className="text-xs font-medium text-[#64748B]">Próximas clases</p>
+                <p className="text-xs font-semibold text-[#64748B]">Próximas clases</p>
                 {clasesAlumno.length === 0 && (
                   <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">Aún no tienes clases programadas.</p>
                 )}
@@ -632,38 +665,34 @@ export default function VistaAlumno({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-              Reportes, Evaluaciones, Fortalezas, Áreas de Oportunidad y Recomendaciones
-            </h3>
+          {/* ===== Reportes ===== */}
+          <div className="cobot-card space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Reportes y evaluaciones de mi profesor</h3>
 
             {reportesAlumno.length > 0 ? (
-              <div className="space-y-3">
+              <div className="grid gap-4 lg:grid-cols-2">
                 {reportesAlumno.map((rep) => (
-                  <div
-                    key={rep.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs space-y-1.5"
-                  >
-                    <p className="text-sm font-bold text-[#0F172A]">
-                      {rep.tipo === 'Por módulo' ? `Reporte por módulo · ${rep.modulo || ''}` : 'Reporte mensual'} ·{' '}
-                      {rep.periodo || ''} · Evaluación: {rep.calificacion || '—'}
-                    </p>
-                    <p className="text-[#334155]">
-                      <span className="font-bold text-[#0F172A]">Fortalezas:</span>{' '}
-                      {rep.fortalezas || 'Sin comentarios.'}
-                    </p>
-                    <p className="text-[#334155]">
-                      <span className="font-bold text-[#0F172A]">Áreas de oportunidad:</span>{' '}
-                      {rep.areasOportunidad || 'Sin comentarios.'}
-                    </p>
-                    <p className="text-[#334155]">
-                      <span className="font-bold text-[#0F172A]">Recomendaciones:</span>{' '}
-                      {rep.recomendaciones || rep.observaciones || 'Sin comentarios.'}
-                    </p>
+                  <div key={rep.id} className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-[#0F172A]">
+                          {rep.tipo === 'Por módulo' ? `Reporte por módulo · ${rep.modulo || ''}` : 'Reporte mensual'}
+                        </p>
+                        <p className="text-[11px] text-[#64748B]">{rep.periodo || ''}{rep.profesor ? ` · Prof. ${rep.profesor}` : ''}</p>
+                      </div>
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0057FF] to-[#38BDF8] text-sm font-extrabold text-white shadow">
+                        {String(rep.calificacion || '—').split('/')[0]}
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <p className="rounded-lg border-l-4 border-[#22C55E] bg-[#F0FDF4] p-2 text-[#334155]"><span className="font-bold text-[#166534]">Fortalezas:</span> {rep.fortalezas || 'Sin comentarios.'}</p>
+                      <p className="rounded-lg border-l-4 border-[#F59E0B] bg-[#FFFBEB] p-2 text-[#334155]"><span className="font-bold text-[#92400E]">Áreas de oportunidad:</span> {rep.areasOportunidad || 'Sin comentarios.'}</p>
+                      <p className="rounded-lg border-l-4 border-[#0057FF] bg-[#EFF6FF] p-2 text-[#334155]"><span className="font-bold text-[#1D4ED8]">Recomendaciones:</span> {rep.recomendaciones || rep.observaciones || 'Sin comentarios.'}</p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => descargarReportePdf(rep)}
-                      className="mt-1 rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 text-xs font-bold text-[#0057FF] hover:bg-[#BAE6FD]"
+                      className="rounded-lg border border-[#0057FF]/30 bg-[#E0F2FE] px-3 py-1.5 text-xs font-bold text-[#0057FF] transition hover:-translate-y-0.5 hover:bg-[#BAE6FD] hover:shadow"
                     >
                       Descargar PDF
                     </button>
@@ -678,18 +707,14 @@ export default function VistaAlumno({
 
             {evaluacionesAlumno.length > 0 && (
               <div className="space-y-2 pt-2">
-                <p className="text-xs font-medium text-[#64748B]">
-                  Evaluaciones registradas por el profesor
-                </p>
+                <p className="text-xs font-semibold text-[#64748B]">Evaluaciones registradas por el profesor</p>
                 {evaluacionesAlumno.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs"
-                  >
-                    <p className="font-bold text-[#0F172A]">
-                      {ev.rubro} · Valoración: {ev.calificacion}
-                    </p>
-                    <p className="text-[#475569]">{ev.comentario || 'Sin observación adicional'}</p>
+                  <div key={ev.id} className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs transition hover:shadow-sm">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-sm font-extrabold text-[#92400E]">{String(ev.calificacion).split('/')[0]}</span>
+                    <div>
+                      <p className="font-bold text-[#0F172A]">{ev.rubro}</p>
+                      <p className="text-[#475569]">{ev.comentario || 'Sin observación adicional'}</p>
+                    </div>
                   </div>
                 ))}
               </div>
