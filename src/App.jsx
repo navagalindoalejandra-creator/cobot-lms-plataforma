@@ -25,16 +25,16 @@ const leerListaLocal = (key, fallback) => {
 
 function LogoCobotAcademy({ compact = false, claro = false }) {
   // Logo oficial de Cobot Academy (archivo frontend/public/logo-cobot.png, fondo blanco)
+  // claro = fondo azul (menú): usa la versión sin fondo con letras blancas
   const img = (
     <img
-      src="/logo-cobot.png"
+      src={claro ? '/logo-cobot-blanco.png' : '/logo-cobot.png'}
       alt="Cobot Academy"
       draggable="false"
       className={`${compact ? 'h-16' : 'h-28'} w-auto select-none`}
     />
   );
-  // En el menú azul el logo va sobre una tarjeta blanca; en el login (fondo claro) va directo
-  if (claro) return <div className="inline-flex select-none rounded-2xl bg-white px-3 py-1.5 shadow-md shadow-black/20">{img}</div>;
+  if (claro) return <div className="inline-flex select-none">{img}</div>;
   return <div className="inline-flex select-none">{img}</div>;
 }
 

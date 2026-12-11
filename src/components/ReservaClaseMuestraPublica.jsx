@@ -91,7 +91,7 @@ export default function ReservaClaseMuestraPublica({ onVolverLogin }) {
       <header className="bg-[#0B1B3F] px-6 py-5 text-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-4">
-            <span className="rounded-2xl bg-white px-3 py-1.5 shadow-md shadow-black/20"><img src="/logo-cobot.png" alt="Cobot Academy" className="h-14 w-auto" draggable="false" /></span>
+            <img src="/logo-cobot-blanco.png" alt="Cobot Academy" className="h-14 w-auto" draggable="false" />
             <p className="hidden text-xs text-[#9FB3D9] sm:block">Tecnología & IA · Idiomas · Diseño Digital · Pensamiento Estratégico</p>
           </div>
           {onVolverLogin && (
