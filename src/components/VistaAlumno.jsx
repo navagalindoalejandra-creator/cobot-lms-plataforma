@@ -726,112 +726,163 @@ export default function VistaAlumno({
 
       {seccion === 'ranking' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
-            <div>
-              <h2 style={{ color: '#0F172A' }} className="text-xl font-semibold text-[#0F172A]">
-                Puntos, Insignias y Ranking
-              </h2>
-              <p className="text-xs text-[#334155]">
-                Periodo activo: <span className="font-bold text-[#0057FF]">{periodoRanking}</span> ·
-                Posición de {alumno?.nombre}:{' '}
-                <span className="font-bold text-[#0F172A]">#{posicionRanking}</span> (Total acumulado:{' '}
-                <span className="font-bold text-[#0057FF]">{alumno?.puntos ?? 0} pts</span>)
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2">
-              <p className="text-xs font-medium text-[#64748B]">
-                Detalle de puntos obtenidos
-              </p>
-              {detallePuntos.length > 0 ? (
-                detallePuntos.map((dp) => (
-                  <div key={dp.id} className="flex justify-between text-xs">
-                    <span className="font-medium text-[#0F172A]">{dp.motivo}</span>
-                    <span className="font-bold text-[#0057FF]">+{dp.puntos} pts</span>
-                  </div>
-                ))
-              ) : (
-                <p className="text-xs text-[#334155]">
-                  Total acumulado actual: {alumno?.puntos ?? 0} pts.
-                </p>
-              )}
-            </div>
-
-            <div className="divide-y divide-[#F1F5F9]">
-              {ranking.filter((alum) => alum.posicion <= 10 || alum.es_mio).map((alum) => (
-                <div key={alum.posicion} className="flex items-center justify-between py-3 text-sm">
-                  <div>
-                    <span className="font-bold text-[#0F172A]">
-                      #{alum.posicion} · {alum.nombre}{alum.es_mio ? ' (tú)' : ''}
-                    </span>
-                    <span className="ml-2 text-xs text-[#475569]">{alum.grupo || 'Sin grupo'}</span>
-                  </div>
-                  <span className="font-bold text-[#0057FF]">{alum.puntos ?? 0} pts</span>
+          <div className="cobot-card relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#2E0A7A] via-[#5B21B6] to-[#0057FF] p-6 text-white shadow-xl shadow-[#5B21B6]/20 md:p-8">
+            <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+            <div className="pointer-events-none absolute -bottom-24 right-32 h-52 w-52 rounded-full bg-[#38BDF8]/20" />
+            <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div>
+                <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#EDE9FE]">
+                  Periodo activo: {periodoRanking}
+                </span>
+                <h2 style={{ color: '#FFFFFF' }} className="mt-2 text-2xl font-extrabold md:text-3xl">
+                  Puntos, insignias y ranking
+                </h2>
+                <p className="mt-1 text-xs text-[#DDD6FE]">Así vas, {alumno?.nombre}. ¡Sigue sumando puntos!</p>
+              </div>
+              <div className="flex gap-3">
+                <div className="min-w-[96px] rounded-2xl border border-white/20 bg-white/15 px-5 py-3 text-center">
+                  <p className="text-3xl font-extrabold">#{posicionRanking}</p>
+                  <p className="text-[11px] text-[#DDD6FE]">Mi posición</p>
                 </div>
-              ))}
+                <div className="min-w-[96px] rounded-2xl border border-white/20 bg-white/15 px-5 py-3 text-center">
+                  <p className="text-3xl font-extrabold">{alumno?.puntos ?? 0}</p>
+                  <p className="text-[11px] text-[#DDD6FE]">Puntos</p>
+                </div>
+                <div className="min-w-[96px] rounded-2xl border border-white/20 bg-white/15 px-5 py-3 text-center">
+                  <p className="text-3xl font-extrabold">{insigniasAlumno.length}</p>
+                  <p className="text-[11px] text-[#DDD6FE]">Insignias</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-3">
-            <h3 style={{ color: '#0F172A' }} className="text-base font-semibold text-[#0F172A]">
-              Insignias Obtenidas ({insigniasAlumno.length})
-            </h3>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <div className="cobot-card space-y-3 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm lg:col-span-3">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Tabla de posiciones</h3>
+              <div className="space-y-2">
+                {ranking.filter((alum) => alum.posicion <= 10 || alum.es_mio).map((alum) => {
+                  const medalla =
+                    alum.posicion === 1 ? 'from-[#FDE047] to-[#F59E0B] text-[#78350F]'
+                    : alum.posicion === 2 ? 'from-[#E2E8F0] to-[#94A3B8] text-[#1E293B]'
+                    : alum.posicion === 3 ? 'from-[#FDBA74] to-[#C2410C] text-white'
+                    : 'from-[#F1F5F9] to-[#E2E8F0] text-[#475569]';
+                  return (
+                    <div
+                      key={alum.posicion}
+                      className={`flex items-center justify-between rounded-xl border p-3 text-sm transition hover:-translate-y-0.5 hover:shadow-sm ${
+                        alum.es_mio ? 'border-[#0057FF]/40 bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className={`flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br text-sm font-extrabold shadow-sm ${medalla}`}>
+                          {alum.posicion}
+                        </span>
+                        <div>
+                          <p className="font-bold text-[#0F172A]">
+                            {alum.nombre}
+                            {alum.es_mio && <span className="ml-2 rounded-full bg-[#0057FF] px-2 py-0.5 text-[10px] font-bold text-white">tú</span>}
+                          </p>
+                          <p className="text-[11px] text-[#64748B]">{alum.grupo || 'Sin grupo'}</p>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-white px-3 py-1 font-extrabold text-[#0057FF] shadow-sm">{alum.puntos ?? 0} pts</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="cobot-card space-y-3 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm lg:col-span-2">
+              <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Detalle de mis puntos</h3>
+              {detallePuntos.length > 0 ? (
+                <div className="space-y-2">
+                  {detallePuntos.map((dp) => (
+                    <div key={dp.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
+                      <span className="font-medium text-[#0F172A]">{dp.motivo}</span>
+                      <span className="shrink-0 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-bold text-[#166534]">+{dp.puntos} pts</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#334155]">Total acumulado actual: {alumno?.puntos ?? 0} pts.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="cobot-card space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
+            <h3 style={{ color: '#0F172A' }} className="text-base font-bold">Insignias obtenidas ({insigniasAlumno.length})</h3>
             {insigniasAlumno.length === 0 ? (
-              <p className="text-xs text-[#475569]">
+              <p className="rounded-xl bg-[#F8FAFC] p-4 text-xs text-[#475569]">
                 Aún no hay insignias otorgadas para este alumno; aparecerán aquí cuando el profesor o administración las asigne.
               </p>
             ) : (
-              insigniasAlumno.map((ins) => (
-                <div
-                  key={ins.id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
-                >
-                  <p className="font-bold text-[#0F172A]">
-                    {ins.insignia} (+{ins.puntos || 0} pts)
-                  </p>
-                  <p className="text-[#334155]">
-                    {ins.criterio || 'Logro alcanzado en actividades de Cobot Academy'}
-                  </p>
-                </div>
-              ))
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {insigniasAlumno.map((ins) => (
+                  <div key={ins.id} className="flex items-start gap-3 rounded-2xl border border-[#FDE68A] bg-gradient-to-br from-[#FFFBEB] to-white p-4 text-xs transition hover:-translate-y-1 hover:shadow-md">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FDE047] to-[#F59E0B] text-white shadow ring-4 ring-[#FEF3C7]">
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#0F172A]">{ins.insignia}</p>
+                      <span className="inline-block rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">+{ins.puntos || 0} pts</span>
+                      <p className="mt-1 text-[#475569]">{ins.criterio || 'Logro alcanzado en actividades de Cobot Academy'}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
       )}
 
       {seccion === 'materiales' && (
-        <div className="rounded-xl border border-[#E5E9F2] bg-white p-6 space-y-4">
-          <h2 style={{ color: '#0F172A' }} className="text-xl font-semibold text-[#0F172A]">
-            Materiales Disponibles para el Alumno
-          </h2>
-          <p className="text-xs text-[#334155]">
-            Documentos, videos y recursos publicados por Cobot Academy.
-          </p>
-          <div className="space-y-3">
-            {materialesGuardados.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm space-y-1"
-              >
-                <p className="font-bold text-[#0F172A]">
-                  {m.titulo}{' '}
-                  <span className="ml-2 rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-xs font-bold text-[#0057FF]">
-                    {m.tipo}
-                  </span>
-                </p>
-                <p className="text-xs text-[#334155]">Curso: {m.curso}</p>
-                {m.recurso && (
-                  <a
-                    href={urlSegura(m.recurso)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-block text-xs font-bold text-[#0057FF] underline"
-                  >
-                    Abrir recurso ↗
-                  </a>
-                )}
-              </div>
-            ))}
+        <div className="space-y-6">
+          <div className="cobot-card relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#064E5C] via-[#0E7490] to-[#0057FF] p-6 text-white shadow-xl shadow-[#0E7490]/20 md:p-8">
+            <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+            <div className="pointer-events-none absolute -bottom-24 right-32 h-52 w-52 rounded-full bg-[#38BDF8]/20" />
+            <div className="relative">
+              <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#CFFAFE]">Recursos de estudio</span>
+              <h2 style={{ color: '#FFFFFF' }} className="mt-2 text-2xl font-extrabold md:text-3xl">Materiales disponibles</h2>
+              <p className="mt-1 text-xs text-[#CFFAFE]">Documentos, videos y recursos publicados por Cobot Academy.</p>
+            </div>
+          </div>
+          {materialesGuardados.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-sm text-[#64748B]">Todavía no hay materiales publicados para tu curso.</p>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {materialesGuardados.map((m) => {
+              const t = String(m.tipo || '').toLowerCase();
+              const esVideo = t.includes('vid');
+              const esDoc = t.includes('doc') || t.includes('pdf') || t.includes('arch');
+              const color = esVideo ? 'from-[#F87171] to-[#DC2626]' : esDoc ? 'from-[#60A5FA] to-[#1D4ED8]' : 'from-[#34D399] to-[#059669]';
+              const icono = esVideo ? 'M5 3l14 9-14 9V3z' : esDoc ? 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8' : 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71';
+              return (
+                <div key={m.id} className="cobot-card group flex flex-col justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
+                  <div className="flex items-start gap-3">
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${color} text-white shadow transition group-hover:scale-110`}>
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icono} /></svg>
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#0F172A]">{m.titulo}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                        <span className="rounded-full bg-[#E0F2FE] px-2 py-0.5 text-[#0057FF]">{m.tipo}</span>
+                        <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{m.curso}</span>
+                      </div>
+                    </div>
+                  </div>
+                  {m.recurso && (
+                    <a
+                      href={urlSegura(m.recurso)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-[#0057FF] to-[#2F7BFF] px-3 py-2 text-xs font-bold text-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#0057FF]/30"
+                    >
+                      Abrir recurso ↗
+                    </a>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

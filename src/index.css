@@ -76,3 +76,8 @@ button, a { transition: transform .15s ease, box-shadow .15s ease, background-co
 /* Selección de texto con color Cobot */
 ::selection { background: #0057FF; color: #fff; }
 
+/* ===== Tablas con encabezado de color (Admin y Profesor) ===== */
+table thead, table thead tr { background: #EAF1FF !important; }
+table thead th { color: #0041C4 !important; font-weight: 700; letter-spacing: .04em; }
+table tbody tr { border-color: #EEF2F8; }
+

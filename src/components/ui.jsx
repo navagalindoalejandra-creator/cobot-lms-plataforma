@@ -32,18 +32,20 @@ export const urlSegura = (u) => {
 
 export function Encabezado({ titulo, subtitulo, children }) {
   return (
-    <div className={`${CARD} flex flex-col justify-between gap-3 sm:flex-row sm:items-center`}>
-      <div>
-        <h2 className="text-xl font-semibold text-[#0F172A]">{titulo}</h2>
-        {subtitulo && <p className="mt-1 text-sm text-[#334155]">{subtitulo}</p>}
+    <div className="cobot-card relative flex flex-col justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A1B45] via-[#0B3AA8] to-[#0057FF] p-6 text-white shadow-lg shadow-[#0057FF]/20 sm:flex-row sm:items-center md:px-8">
+      <div className="pointer-events-none absolute -right-10 -top-16 h-52 w-52 rounded-full bg-white/10" />
+      <div className="pointer-events-none absolute -bottom-20 right-32 h-44 w-44 rounded-full bg-[#38BDF8]/20" />
+      <div className="relative">
+        <h2 style={{ color: '#FFFFFF' }} className="text-xl font-extrabold md:text-2xl">{titulo}</h2>
+        {subtitulo && <p className="mt-1 max-w-3xl text-sm text-[#C7D6F7]">{subtitulo}</p>}
       </div>
-      {children}
+      {children && <div className="relative shrink-0 rounded-2xl bg-white p-1.5 shadow-md">{children}</div>}
     </div>
   );
 }
 
 export function Vacio({ children }) {
-  return <p className="rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]">{children}</p>;
+  return <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 text-center text-sm text-[#64748B]">{children}</p>;
 }
 
 /* ---------- Avisos (aparecen abajo a la derecha) ---------- */

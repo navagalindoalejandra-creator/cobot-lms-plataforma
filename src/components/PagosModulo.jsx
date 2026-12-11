@@ -136,9 +136,21 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Pagado</p><p className="text-xl font-bold text-[#166534]">{dinero(total('Pagado'))}</p></div>
-        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Pendiente</p><p className="text-xl font-bold text-[#92400E]">{dinero(total('Pendiente'))}</p></div>
-        <div className={`${CARD} !p-4`}><p className="text-xs font-semibold text-[#475569]">Atrasado</p><p className="text-xl font-bold text-[#991B1B]">{dinero(total('Atrasado'))}</p></div>
+        {[
+          { t: 'Pagado', c: '#166534', bg: 'bg-[#F0FDF4]', g: 'from-[#22C55E] to-[#15803D]', d: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4 12 14.01l-3-3' },
+          { t: 'Pendiente', c: '#92400E', bg: 'bg-[#FFFBEB]', g: 'from-[#FBBF24] to-[#D97706]', d: 'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z' },
+          { t: 'Atrasado', c: '#991B1B', bg: 'bg-[#FEF2F2]', g: 'from-[#F87171] to-[#DC2626]', d: 'M12 9v4 M12 17h.01 M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
+        ].map((k) => (
+          <div key={k.t} className={`cobot-card group flex items-center justify-between rounded-2xl border border-[#E5E9F2] ${k.bg} p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg`}>
+            <div>
+              <p className="text-xs font-semibold text-[#475569]">{k.t}</p>
+              <p className="text-2xl font-extrabold" style={{ color: k.c }}>{dinero(total(k.t))}</p>
+            </div>
+            <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${k.g} text-white shadow transition group-hover:scale-110`}>
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={k.d} /></svg>
+            </span>
+          </div>
+        ))}
       </div>
 
       {esAdmin && (
@@ -264,11 +276,19 @@ export default function PagosModulo({ rol = 'Administración', alumnoId = null }
           const d = leerDetalle(p.detalle);
           const extras = Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(' · ');
           return (
-            <div key={p.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:flex-row sm:items-center">
-              <div className="space-y-0.5">
-                <p className="text-sm font-bold">{p.alumno} · <span className="text-[#0057FF]">{dinero(p.monto)} MXN</span></p>
-                <p className="text-[#334155]">{METODOS[p.metodo]?.icono} <b>{p.metodo}</b> · {p.concepto} · Tutor: {p.tutor}</p>
-                <p className="text-[#475569]">Fecha: {p.fecha} · Ref: {p.referencia || '—'}{extras ? ` · ${extras}` : ''}</p>
+            <div
+              key={p.id}
+              className={`flex flex-col justify-between gap-3 rounded-2xl border border-[#E2E8F0] border-l-4 bg-white p-4 text-xs shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center ${
+                p.estado === 'Pagado' ? 'border-l-[#22C55E]' : p.estado === 'Atrasado' ? 'border-l-[#EF4444]' : 'border-l-[#F59E0B]'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EAF1FF] text-xl">{METODOS[p.metodo]?.icono}</span>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-bold">{p.alumno} · <span className="text-[#0057FF]">{dinero(p.monto)} MXN</span></p>
+                  <p className="text-[#334155]"><b>{p.metodo}</b> · {p.concepto} · Tutor: {p.tutor}</p>
+                  <p className="text-[#475569]">Fecha: {p.fecha} · Ref: {p.referencia || '—'}{extras ? ` · ${extras}` : ''}</p>
+                </div>
               </div>
               {esAdmin ? (
                 <div className="flex flex-wrap items-center gap-1.5">
