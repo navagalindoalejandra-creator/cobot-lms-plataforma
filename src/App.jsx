@@ -47,11 +47,20 @@ const SECCIONES_ADMIN = [
   { t: 'Clases muestra', ids: ['clases-muestra', 'calendario'] },
 ];
 
+const COLOR_ICONO = {
+  dashboard: 'text-[#7DD3FC]', alumnos: 'text-[#93C5FD]', profesores: 'text-[#A5B4FC]',
+  cursos: 'text-[#C4B5FD]', modulos: 'text-[#D8B4FE]', grupos: 'text-[#5EEAD4]', horarios: 'text-[#67E8F9]',
+  planeaciones: 'text-[#FDE68A]', materiales: 'text-[#FDBA74]',
+  reportes: 'text-[#FCA5A5]', puntos: 'text-[#FCD34D]', insignias: 'text-[#F9A8D4]', ranking: 'text-[#FDBA74]',
+  pagos: 'text-[#86EFAC]', sugerencias: 'text-[#7DD3FC]', configuracion: 'text-[#CBD5E1]',
+  'clases-muestra': 'text-[#F0ABFC]', calendario: 'text-[#67E8F9]',
+};
+
 function IconoMenu({ id, activo, tono = 'menu' }) {
   const cls =
     tono === 'card'
       ? 'h-5 w-5 shrink-0'
-      : `h-4 w-4 shrink-0 ${activo ? 'text-white' : 'text-[#9DB7F5]'}`;
+      : `h-4 w-4 shrink-0 ${activo ? 'text-white' : COLOR_ICONO[id] || 'text-[#9DB7F5]'}`;
 
   switch (id) {
     case 'configuracion':
@@ -88,13 +97,18 @@ function IconoMenu({ id, activo, tono = 'menu' }) {
         </svg>
       );
     case 'cursos':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 12 12 17 22 12" />
+          <polyline points="2 17 12 22 22 17" />
+        </svg>
+      );
     case 'modulos':
       return (
-        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="4" y="4" width="16" height="16" rx="3" />
-          <circle cx="9" cy="11" r="1.5" fill="currentColor" />
-          <circle cx="15" cy="11" r="1.5" fill="currentColor" />
-          <path d="M9 16h6" strokeLinecap="round" />
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="20" y2="18" />
+          <circle cx="4.5" cy="6" r="1.2" fill="currentColor" /><circle cx="4.5" cy="12" r="1.2" fill="currentColor" /><circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
         </svg>
       );
     case 'grupos':
@@ -119,8 +133,14 @@ function IconoMenu({ id, activo, tono = 'menu' }) {
       );
     case 'reportes':
     case 'reportes-historial':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3" />
+          <rect x="9" y="2" width="6" height="4" rx="1" />
+          <line x1="9" y1="17" x2="9" y2="13" /><line x1="12" y1="17" x2="12" y2="10" /><line x1="15" y1="17" x2="15" y2="14" />
+        </svg>
+      );
     case 'planeaciones':
-    case 'sugerencias':
       return (
         <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -128,9 +148,34 @@ function IconoMenu({ id, activo, tono = 'menu' }) {
           <line x1="8" y1="13" x2="16" y2="13" />
         </svg>
       );
+    case 'sugerencias':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <line x1="8" y1="9" x2="16" y2="9" /><line x1="8" y1="13" x2="13" y2="13" />
+        </svg>
+      );
     case 'puntos':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+      );
     case 'insignias':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="6" />
+          <path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5" />
+        </svg>
+      );
     case 'ranking':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 21h8M12 17v4" />
+          <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
+          <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
+        </svg>
+      );
     case 'premios-evaluaciones':
       return (
         <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="2">
@@ -785,7 +830,7 @@ export default function App() {
             return visibles.map((g, gi) => {
               const cerrada = g.t && !q && seccionesCerradas.includes(g.t) && !g.items.some((it) => it.id === menuId);
               return (
-                <div key={g.t || gi} className="mb-2">
+                <div key={g.t || gi} className="mb-1.5">
                   {g.t && !menuColapsado && (
                     <button
                       type="button"
@@ -800,7 +845,7 @@ export default function App() {
                   )}
                   {g.t && menuColapsado && gi > 0 && <div className="mx-3 mb-2 hidden border-t border-white/10 md:block" />}
                   {!cerrada && (
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       {g.items.map((item) => {
                         const activo = menuId === item.id;
                         return (
@@ -809,7 +854,7 @@ export default function App() {
                             type="button"
                             title={item.label}
                             onClick={() => { setMenuId(item.id); setMenuMovil(false); }}
-                            className={`group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-all duration-200 ${
+                            className={`group relative flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-medium transition-all duration-200 ${
                               menuColapsado ? 'md:justify-center md:px-0' : ''
                             } ${
                               activo
